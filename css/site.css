@@ -200,3 +200,11 @@ button, input, select { font: inherit; }
 .about-card p { margin: 0 0 10px; }
 .about-fb { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; background: #1877f2; color: #fff; text-decoration: none; font-weight: 700; padding: 9px 16px; border-radius: 12px; }
 .about-fb svg { width: 20px; height: 20px; fill: #fff; }
+
+/* হেডার: মাদ্রাসার নাম এক লাইনে, মেনু একটু নিচে */
+@media (min-width: 981px) {
+  .head-row { flex-wrap: wrap; row-gap: 6px; align-items: flex-end; }
+  .brand { flex: 0 1 auto; }
+  .brand-name { white-space: nowrap; max-width: none; text-wrap: nowrap; font-size: clamp(22px, 2.1vw, 30px); }
+  .main-nav { margin-left: auto; margin-bottom: 2px; }
+}
