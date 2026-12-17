@@ -732,7 +732,8 @@
       feeBlock = `<h3 class="rt-fee-title">বকেয়া/পরীক্ষার ফি'র বিবরণ :</h3><table class="rt-fee"><thead><tr><th>খাত</th>${its.map((it) => `<th>${esc(it.name)}</th>`).join('')}<th>মোট</th></tr></thead><tbody>
         <tr><th>প্রদেয়</th>${its.map((it) => `<td>${C.itemDue(it, fee.discount)}</td>`).join('')}<td>${its.reduce((a, it) => a + C.itemDue(it, fee.discount), 0)}</td></tr>
         <tr><th>জমা</th>${its.map((it) => `<td>${p[it.key] == null ? '' : p[it.key]}</td>`).join('')}<td>${its.reduce((a, it) => a + (Number(p[it.key]) || 0), 0)}</td></tr>
-        <tr class="rt-due"><th>বাকি</th>${its.map((it) => { const b = C.itemDue(it, fee.discount) - (Number(p[it.key]) || 0); return `<td>${b > 0 ? b : '—'}</td>`; }).join('')}<td>${Math.max(0, its.reduce((a, it) => a + C.itemDue(it, fee.discount) - (Number(p[it.key]) || 0), 0))}</td></tr></tbody></table>`;
+        <tr class="rt-due"><th>বাকি</th>${its.map((it) => { const b = C.itemDue(it, fee.discount) - (Number(p[it.key]) || 0); return `<td>${b > 0 ? b : '—'}</td>`; }).join('')}<td>${Math.max(0, its.reduce((a, it) => a + C.itemDue(it, fee.discount) - (Number(p[it.key]) || 0), 0))}</td></tr>
+        ${rt.signRow === false ? '' : `<tr class="rt-sign-row"><th>শিক্ষকের স্বাক্ষর</th>${its.map(() => '<td></td>').join('')}<td></td></tr>`}</tbody></table>`;
     }
     return `<section class="routine-page">
       <div class="rt-head"><div class="rt-student">${st ? `<p>নাম : <b>${esc(st.name)}</b></p><p>পিতার নাম : <b>${esc(st.father || '')}</b></p><p>শ্রেণি : <b>${esc(className(st.classId))}</b> &nbsp; রোল : <b>${esc(st.roll)}</b></p>` : '<p>নাম : ..............................................</p><p>শ্রেণি : ............... রোল : ...............</p>'}</div>
@@ -765,7 +766,7 @@
     const noStudents = () => `<section class="card empty">${esc(className(ui.fClass))} এ ${esc(ui.fYear)} সালের কোনো শিক্ষার্থী নেই।</section>`;
     const periodOpts = (sel) => opt(C.FEE_PERIODS.map((p) => ({ v: p.key, t: p.name })), sel);
     // রুটিনের নিচের বকেয়া টেবিলের তথ্য
-    const feeFor = (s, per) => ({ items: per === 'all' ? fees.items : fees.items.filter((it) => it.period === per), paid: fees.payments[s.id] || {}, discount: fees.discounts[s.id] });
+    const feeFor = (s, per, keys) => ({ items: Array.isArray(keys) && keys.length ? fees.items.filter((it) => keys.includes(it.key)) : per === 'all' ? fees.items : fees.items.filter((it) => it.period === per), paid: fees.payments[s.id] || {}, discount: fees.discounts[s.id] });
 
     // ফি ও খাত: নাম, টাকা, কোন হিসাবে — সব এডিটযোগ্য, নতুন খাত যোগ
     function drawItems() {
@@ -892,6 +893,8 @@
           <div class="toolbar"><button class="btn btn-ghost" id="rSample" type="button">মাদ্রাসার নমুনা রুটিন বসান</button><button class="btn btn-green" id="rSave" type="button">${ic('save')}রুটিন সংরক্ষণ</button></div></div>
         <div class="grid-2" style="gap:12px;margin-top:12px"><label class="fld"><span>শিরোনাম</span><input id="rTitle" value="${esc(rt.title || '')}"></label>
           <div class="grid-2" style="gap:12px"><label class="fld"><span>ফলাফল ঘোষণার সম্ভাব্য তারিখ</span><input id="rResult" value="${esc(rt.resultDate || '')}"></label><label class="fld"><span>নিচের বকেয়া টেবিলে কোন হিসাব</span><select id="rFeePer">${opt(C.FEE_PERIODS.map((p) => ({ v: p.key, t: p.name })).concat([{ v: 'all', t: 'সারা বছর' }]), rt.feePeriod || rExam())}</select></label></div></div>
+        <div class="rt-feepick"><b>বকেয়া টেবিলে যে মাস ও খাতগুলো থাকবে (${esc(className(ui.fClass))})</b><p class="muted" style="margin:2px 0 6px">উপরে হিসাব বাছাই করলে সেই হিসাবের খাতগুলো নিজে টিক হয়; চাইলে যেকোনো মাস বা খাত যোগ/বাদ দিন।</p><div class="checks" id="rFeeKeys"></div>
+          <label style="display:block;margin-top:8px"><input type="checkbox" id="rSignRow" ${rt.signRow === false ? '' : 'checked'}> প্রতিটি মাস/খাতের নিচে খালি ঘর রাখুন (টাকা দিলে শিক্ষক স্বাক্ষর করবেন)</label></div>
         <h3 style="margin-top:16px">শিফট ও শ্রেণি</h3><div id="rShifts"></div><button class="btn btn-sm btn-ghost" id="rAddShift" type="button">${ic('plus')}শিফট যোগ</button>
         <h3 style="margin-top:16px">রুটিন (তারিখ, বিষয় — সব ঘর এডিট করা যায়)</h3><div class="tbl-wrap" id="rGrid"></div>
         <div class="toolbar" style="margin-top:10px"><button class="btn btn-sm btn-ghost" id="rAddRow" type="button">${ic('plus')}নতুন তারিখ (সারি) যোগ</button></div>
@@ -901,6 +904,7 @@
         <section class="card" id="rPrev" hidden><div class="rt-scale"></div></section>`;
       const read = () => {
         rt.title = $('#rTitle').value.trim(); rt.resultDate = $('#rResult').value.trim(); rt.feePeriod = $('#rFeePer').value; rt.letter = $('#rLetter').value;
+        rt.feeKeys = $$('[data-fk]:checked', v).map((el) => el.value); rt.signRow = $('#rSignRow').checked;
         rt.shifts.forEach((sh, i) => { sh.name = $(`[data-shn="${i}"]`).value.trim(); sh.time = $(`[data-sht="${i}"]`).value.trim(); sh.classIds = $$(`[data-shc="${i}"]:checked`, v).map((el) => el.value); });
         rt.rows.forEach((r, i) => { r.date = $(`[data-rd="${i}"]`).value.trim(); $$(`[data-rc^="${i}|"]`, v).forEach((el) => { const cid = el.dataset.rc.split('|')[1]; if (el.value.trim()) r.cells[cid] = el.value.trim(); else delete r.cells[cid]; }); });
       };
@@ -913,14 +917,19 @@
         $$('[data-rdel]', v).forEach((b) => { b.onclick = () => { read(); rt.rows.splice(Number(b.dataset.rdel), 1); draw(); }; });
       };
       draw();
+      // মাস/খাত বাছাই
+      const perKeys = (per) => (per === 'all' ? fees.items : fees.items.filter((it) => it.period === per)).map((it) => it.key);
+      const drawKeys = (keys) => { $('#rFeeKeys').innerHTML = fees.items.map((it) => `<label><input type="checkbox" data-fk value="${esc(it.key)}" ${keys.includes(it.key) ? 'checked' : ''}> ${esc(it.name)}</label>`).join(''); };
+      drawKeys(Array.isArray(rt.feeKeys) && rt.feeKeys.length ? rt.feeKeys : perKeys(rt.feePeriod || rExam()));
+      $('#rFeePer').onchange = () => drawKeys(perKeys($('#rFeePer').value));
       $('#rExam').onchange = () => { ui.rExam = $('#rExam').value; drawRoutine(); };
       $('#rAddShift').onclick = () => { read(); rt.shifts.push({ name: 'নতুন শিফট', time: '', classIds: [] }); draw(); };
       $('#rAddRow').onclick = () => { read(); rt.rows.push({ date: '', cells: {} }); draw(); const last = $(`[data-rd="${rt.rows.length - 1}"]`); if (last) last.focus(); };
       $('#rSample').onclick = async () => { if (!(await confirmBox('নমুনা রুটিন বসাবেন?', 'মাদ্রাসার দ্বিতীয় সাময়িক পরীক্ষার রুটিনের মতো করে সব ঘর পূরণ হবে। পরে সব কিছু বদলানো যাবে।', 'বসিয়ে দিন'))) return; rt = U.sampleRoutine(ui.fYear); $('#rTitle').value = rt.title; $('#rResult').value = rt.resultDate; $('#rLetter').value = rt.letter; $('#rFeePer').value = rt.feePeriod; draw(); };
       $('#rSave').onclick = async () => { read(); try { await store.saveRoutine(ui.fYear, rExam(), rt); toast('রুটিন সংরক্ষণ হয়েছে'); } catch (e) { fail(e); } };
-      $('#rPrintClass').onclick = () => { read(); if (!students.length) return toast('এই শ্রেণিতে কোনো শিক্ষার্থী নেই।', true); printHtml(students.map((s) => routineHtml(rt, s, feeFor(s, rt.feePeriod), s.classId)).join('')); };
+      $('#rPrintClass').onclick = () => { read(); if (!students.length) return toast('এই শ্রেণিতে কোনো শিক্ষার্থী নেই।', true); printHtml(students.map((s) => routineHtml(rt, s, feeFor(s, rt.feePeriod, rt.feeKeys), s.classId)).join('')); };
       $('#rPrintBlank').onclick = () => { read(); printHtml(routineHtml(rt, null, null, null)); };
-      $('#rPreview').onclick = () => { read(); const box = $('#rPrev'); box.hidden = false; const s0 = students[0]; box.querySelector('.rt-scale').innerHTML = routineHtml(rt, s0 || null, s0 ? feeFor(s0, rt.feePeriod) : null, s0 ? s0.classId : null); box.scrollIntoView({ behavior: 'smooth' }); };
+      $('#rPreview').onclick = () => { read(); const box = $('#rPrev'); box.hidden = false; const s0 = students[0]; box.querySelector('.rt-scale').innerHTML = routineHtml(rt, s0 || null, s0 ? feeFor(s0, rt.feePeriod, rt.feeKeys) : null, s0 ? s0.classId : null); box.scrollIntoView({ behavior: 'smooth' }); };
     }
 
     $$('[data-tab]', v).forEach((b) => { b.onclick = () => { ui.fTab = b.dataset.tab; go('fees'); }; });
@@ -962,11 +971,12 @@
       const cfg = cardCfg();
       $('#iGrid').innerHTML = rows.length ? rows.map((s) => { const d = cardData(s, photos[s.id], logo0()); return `<div class="id-item"><div class="id-pair">${ID.previewSvg(d, 'front', cfg)}${ID.previewSvg(d, 'back', cfg)}</div>
         <div class="id-meta">${photos[s.id] ? '' : '<span class="chip chip-red">ছবি নেই</span>'}${s.nameEn ? '' : '<span class="chip chip-gold">ইংরেজি নাম নেই</span>'}${s.card && Object.keys(s.card).length ? '<span class="chip chip-gray">কার্ডে আলাদা তথ্য</span>' : ''}</div>
-        <div class="row-actions"><button class="btn btn-sm btn-green" data-cam="${s.id}">${ic('camera')}ছবি তুলুন</button><label class="btn btn-sm ${photos[s.id] ? 'btn-done' : 'btn-ghost'} file-btn">${photos[s.id] ? '✓ ছবি আপলোড হয়েছে' : ic('upload') + 'আপলোড'}<input type="file" accept="image/*" data-up="${s.id}" hidden></label><button class="btn btn-sm btn-ghost" data-info="${s.id}">${ic('edit')}তথ্য</button><button class="btn btn-sm btn-ghost" data-pr="${s.id}">${ic('print')}প্রিন্ট</button>${photos[s.id] ? `<button class="btn btn-sm btn-ghost" data-rm="${s.id}" aria-label="ছবি মুছুন">✕</button>` : ''}</div></div>`; }).join('') : `<p class="empty">${esc(className($('#iClass').value))} এ ${esc($('#iYear').value)} সালের কোনো শিক্ষার্থী নেই।</p>`;
+        <div class="row-actions"><button class="btn btn-sm btn-green" data-cam="${s.id}">${ic('camera')}ছবি তুলুন</button><label class="btn btn-sm ${photos[s.id] ? 'btn-done' : 'btn-ghost'} file-btn">${photos[s.id] ? '✓ ছবি আপলোড হয়েছে' : ic('upload') + 'আপলোড'}<input type="file" accept="image/*" data-up="${s.id}" hidden></label><button class="btn btn-sm btn-ghost" data-info="${s.id}">${ic('edit')}তথ্য</button><button class="btn btn-sm btn-ghost" data-pr="${s.id}">${ic('print')}প্রিন্ট</button>${photos[s.id] ? `<button class="btn btn-sm btn-ghost" data-adj="${s.id}">ছবি ঠিক করুন</button><button class="btn btn-sm btn-ghost" data-rm="${s.id}" aria-label="ছবি মুছুন">✕</button>` : ''}</div></div>`; }).join('') : `<p class="empty">${esc(className($('#iClass').value))} এ ${esc($('#iYear').value)} সালের কোনো শিক্ষার্থী নেই।</p>`;
       $$('[data-cam]', v).forEach((b) => { b.onclick = () => camera(list.find((s) => s.id === b.dataset.cam)); });
       $$('[data-up]', v).forEach((inp) => { inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { await setPhoto(list.find((s) => s.id === inp.dataset.up), await ID.fileToUrl(f)); } catch (e) { fail(e); } }; });
       $$('[data-info]', v).forEach((b) => { b.onclick = () => info(list.find((s) => s.id === b.dataset.info)); });
       $$('[data-pr]', v).forEach((b) => { b.onclick = async () => { const s = list.find((x) => x.id === b.dataset.pr); await printCards([s]); }; });
+      $$('[data-adj]', v).forEach((b) => { b.onclick = async () => { const s = list.find((x) => x.id === b.dataset.adj); try { await setPhoto(s, photos[s.id], true); } catch (e) { fail(e); } }; });
       $$('[data-rm]', v).forEach((b) => { b.onclick = async () => { if (!(await confirmBox('ছবি মুছবেন?', 'এই শিক্ষার্থীর কার্ডের ছবি মুছে যাবে।', 'মুছে ফেলুন'))) return; try { await store.savePhoto(b.dataset.rm, ''); delete photos[b.dataset.rm]; draw(); } catch (e) { fail(e); } }; });
     };
     const load = async () => {
@@ -977,10 +987,46 @@
       if (!window.qrcode && await ID.ensureQR()) draw(); // QR কোড লাইব্রেরি লোড হলে আবার আঁকা
     };
     // ছবি প্রস্তুত: বর্গাকার করে কাটা → ব্যাকগ্রাউন্ড সাদা → সংরক্ষণ
-    async function setPhoto(s, src) {
+    // ছবি ঠিক করা: জুম ইন/আউট, টেনে সরানো — গোল ঘরে যা দেখা যাবে তাই কার্ডে বসবে
+    async function adjustPhoto(src, title) {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('ছবিটি খোলা যাচ্ছে না।')); i.src = src; });
+      const S = 320, w = img.naturalWidth, h = img.naturalHeight, base = Math.max(S / w, S / h);
+      const st = { z: 1, ox: 0, oy: Math.max(0, (h * base - S) / 2) * 0.4, rot: 0 };
+      const paint = (g, size) => {
+        const k = size / S, sc = base * st.z * k;
+        g.save(); g.fillStyle = '#ffffff'; g.fillRect(0, 0, size, size);
+        g.translate(size / 2 + st.ox * k, size / 2 + st.oy * k); g.rotate(st.rot * Math.PI / 180);
+        g.drawImage(img, -w * sc / 2, -h * sc / 2, w * sc, h * sc); g.restore();
+      };
+      const body = `<div class="adj-wrap"><div class="adj-stage"><canvas id="adjCv" width="${S}" height="${S}"></canvas><div class="adj-ring" aria-hidden="true"></div></div>
+        <div class="adj-ctrl"><p class="muted" style="margin:0">ছবি টেনে সরান, নিচের দাগ দিয়ে বড়-ছোট করুন। গোল দাগের ভেতরের অংশ কার্ডে বসবে।</p>
+        <label class="sl"><span>জুম (বড়-ছোট)</span><input type="range" id="adjZ" min="0.5" max="4" step="0.01" value="1"><output>1.00</output></label>
+        <label class="sl"><span>ঘোরানো</span><input type="range" id="adjR" min="-30" max="30" step="0.5" value="0"><output>0</output></label>
+        <div class="toolbar"><button type="button" class="btn btn-sm btn-ghost" id="adjOut">− ছোট</button><button type="button" class="btn btn-sm btn-ghost" id="adjIn">+ বড়</button><button type="button" class="btn btn-sm btn-ghost" id="adjReset">আগের মতো</button></div></div></div>`;
+      const d = await dialog(title || 'ছবি ঠিক করুন', body, 'ছবি বসান', false, false, (f) => {
+        const cv = $('#adjCv', f), g = cv.getContext('2d'), z = $('#adjZ', f), r = $('#adjR', f);
+        const draw2 = () => { paint(g, S); z.nextElementSibling.textContent = Number(st.z).toFixed(2); r.nextElementSibling.textContent = st.rot; };
+        z.oninput = () => { st.z = Number(z.value); draw2(); };
+        r.oninput = () => { st.rot = Number(r.value); draw2(); };
+        const step = (m) => { st.z = Math.min(4, Math.max(0.5, st.z * m)); z.value = st.z; draw2(); };
+        $('#adjIn', f).onclick = () => step(1.1); $('#adjOut', f).onclick = () => step(1 / 1.1);
+        $('#adjReset', f).onclick = () => { st.z = 1; st.ox = 0; st.oy = 0; st.rot = 0; z.value = 1; r.value = 0; draw2(); };
+        let drag = null;
+        cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, ox: st.ox, oy: st.oy }; cv.setPointerCapture(e.pointerId); });
+        cv.addEventListener('pointermove', (e) => { if (!drag) return; const k = S / cv.getBoundingClientRect().width; st.ox = drag.ox + (e.clientX - drag.x) * k; st.oy = drag.oy + (e.clientY - drag.y) * k; draw2(); });
+        const end = () => { drag = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+        cv.addEventListener('wheel', (e) => { e.preventDefault(); step(e.deltaY < 0 ? 1.06 : 1 / 1.06); }, { passive: false });
+        draw2();
+      });
+      if (!d) return null;
+      const out = document.createElement('canvas'); out.width = out.height = 420; paint(out.getContext('2d'), 420);
+      return out.toDataURL('image/jpeg', 0.9);
+    }
+    async function setPhoto(s, src, keepBg) {
+      let url = await adjustPhoto(src, `${s.nameEn || s.name} — ছবি ঠিক করুন`);
+      if (!url) return;
       toast('ছবি প্রস্তুত হচ্ছে…');
-      let url = await ID.portrait(src, 420);
-      if ($('#iBg').checked) {
+      if (!keepBg && $('#iBg').checked) {
         try { url = await ID.whiteBackground(url); } catch (e) { toast('ব্যাকগ্রাউন্ড সাদা করা যায়নি (ইন্টারনেট সংযোগ দেখুন)। মূল ছবিটি বসানো হলো।', true); }
       }
       await store.savePhoto(s.id, url); photos[s.id] = url; draw(); toast(`${s.nameEn || s.name} এর ছবি বসানো হয়েছে`);
