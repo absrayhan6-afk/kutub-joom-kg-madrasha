@@ -729,11 +729,17 @@
     let feeBlock = '';
     if (fee) {
       const its = fee.items; const p = fee.paid || {};
-      feeBlock = `<h3 class="rt-fee-title">বকেয়া/পরীক্ষার ফি'র বিবরণ :</h3><table class="rt-fee"><thead><tr><th>খাত</th>${its.map((it) => `<th>${esc(it.name)}</th>`).join('')}<th>মোট</th></tr></thead><tbody>
-        <tr><th>প্রদেয়</th>${its.map((it) => `<td>${C.itemDue(it, fee.discount)}</td>`).join('')}<td>${its.reduce((a, it) => a + C.itemDue(it, fee.discount), 0)}</td></tr>
-        <tr><th>জমা</th>${its.map((it) => `<td>${p[it.key] == null ? '' : p[it.key]}</td>`).join('')}<td>${its.reduce((a, it) => a + (Number(p[it.key]) || 0), 0)}</td></tr>
-        <tr class="rt-due"><th>বাকি</th>${its.map((it) => { const b = C.itemDue(it, fee.discount) - (Number(p[it.key]) || 0); return `<td>${b > 0 ? b : '—'}</td>`; }).join('')}<td>${Math.max(0, its.reduce((a, it) => a + C.itemDue(it, fee.discount) - (Number(p[it.key]) || 0), 0))}</td></tr>
-        ${rt.signRow === false ? '' : `<tr class="rt-sign-row"><th>শিক্ষকের স্বাক্ষর</th>${its.map(() => '<td></td>').join('')}<td></td></tr>`}</tbody></table>`;
+      // প্রতিটি মাস/খাত এক সারিতে: প্রদেয়, জমা, বাকি — আর পাশে শিক্ষকের স্বাক্ষরের খালি ঘর
+      const due = (it) => C.itemDue(it, fee.discount), paidOf = (it) => Number(p[it.key]) || 0;
+      const sign = rt.signRow !== false;
+      const row = (it) => { const bal = due(it) - paidOf(it); return `<tr><th class="rt-item">${esc(it.name)}</th><td>${due(it)}</td><td>${p[it.key] == null ? '' : p[it.key]}</td><td class="rt-bal">${bal > 0 ? bal : '—'}</td>${sign ? '<td class="rt-signbox"></td>' : ''}</tr>`; };
+      const head = `<thead><tr><th>মাস / খাত</th><th>প্রদেয়</th><th>জমা</th><th>বাকি</th>${sign ? '<th>শিক্ষকের স্বাক্ষর</th>' : ''}</tr></thead>`;
+      const tDue = its.reduce((x, it) => x + due(it), 0), tPaid = its.reduce((x, it) => x + paidOf(it), 0);
+      const totalRow = `<tr class="rt-due"><th class="rt-item">মোট</th><td>${tDue}</td><td>${tPaid}</td><td class="rt-bal">${Math.max(0, tDue - tPaid)}</td>${sign ? '<td class="rt-signbox"></td>' : ''}</tr>`;
+      // খাত বেশি হলে দুই ভাগে পাশাপাশি, যাতে এক পাতায় আঁটে
+      const nParts = its.length > 8 ? 3 : its.length > 4 ? 2 : 1, per = Math.ceil(its.length / nParts);
+      const parts = Array.from({ length: nParts }, (_, i) => its.slice(i * per, (i + 1) * per)).filter((x) => x.length);
+      feeBlock = `<h3 class="rt-fee-title">বকেয়া/পরীক্ষার ফি'র বিবরণ :</h3><div class="rt-fee-wrap">${parts.map((part, i) => `<table class="rt-fee rt-fee-v">${head}<tbody>${part.map(row).join('')}${i === parts.length - 1 ? totalRow : ''}</tbody></table>`).join('')}</div>`;
     }
     return `<section class="routine-page">
       <div class="rt-head"><div class="rt-student">${st ? `<p>নাম : <b>${esc(st.name)}</b></p><p>পিতার নাম : <b>${esc(st.father || '')}</b></p><p>শ্রেণি : <b>${esc(className(st.classId))}</b> &nbsp; রোল : <b>${esc(st.roll)}</b></p>` : '<p>নাম : ..............................................</p><p>শ্রেণি : ............... রোল : ...............</p>'}</div>

@@ -327,3 +327,12 @@
 .rt-feepick .checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .rt-fee .rt-sign-row td { height: 11mm; }
 .rt-fee .rt-sign-row th { font-size: 11px; }
+.rt-fee-wrap { display: flex; gap: 4mm; align-items: flex-start; }
+.rt-fee-wrap .rt-fee-v { flex: 1; width: auto; }
+.rt-fee-v th.rt-item { text-align: left; padding-left: 6px; background: #fff; font-weight: 600; }
+.rt-fee-v td { min-width: 14mm; }
+.rt-fee-v .rt-signbox { width: 26mm; min-width: 26mm; height: 5.2mm; }
+.rt-fee-v th, .rt-fee-v td { padding-top: 1px; padding-bottom: 1px; }
+.routine-page .rt-fee-title { margin: 3px 0 2px; }
+.rt-fee-v td { min-width: 11mm; }
+.rt-fee-v .rt-due th, .rt-fee-v .rt-due td { background: #f2f2f2; }
