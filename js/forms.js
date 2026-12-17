@@ -97,25 +97,46 @@
   // HTML থেকে PDF (ব্রাউজারেই তৈরি, বাংলা লেখা ঠিক থাকে)
   const loaded = {};
   const load = (src) => loaded[src] || (loaded[src] = new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => { delete loaded[src]; rej(new Error('PDF তৈরির জন্য ইন্টারনেট সংযোগ দরকার।')); }; document.head.appendChild(el); }));
+  // ফরমের PDF: আলাদা A4 মাপের ফ্রেমে (794 × 1123) ফরম সাজিয়ে ব্রাউজারের নিজের রেন্ডারিংয়ে ছবি তোলা হয়,
+  // তাই মোবাইলেও লেখা সরে যায় না বা একটার ওপর আরেকটা পড়ে না। না হলে সাধারণ পদ্ধতিতে।
+  function blankCanvas(cv) {
+    try { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let dark = 0; for (let i = 0; i < d.length; i += 4 * 97) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) dark++; return dark < 50; } catch (e) { return true; }
+  }
+  const toDataUrl = async (src) => { const bl = await (await fetch(src)).blob(); return new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = j; fr.readAsDataURL(bl); }); };
   async function pdf(html, filename) {
     await load('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     await load('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
-    const host = document.createElement('div');
-    host.className = 'pdf-host'; host.innerHTML = html;
-    document.body.appendChild(host);
+    const fr = document.createElement('iframe');
+    fr.setAttribute('aria-hidden', 'true');
+    fr.style.cssText = 'position:fixed;left:-12000px;top:0;width:794px;height:1123px;border:0;background:#fff';
+    document.body.appendChild(fr);
     try {
-      await (document.fonts ? document.fonts.ready : Promise.resolve());
-      await Promise.all(Array.from(host.querySelectorAll('img')).map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })));
-      const pages = Array.from(host.children);
-      const doc = new global.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const links = Array.from(document.querySelectorAll('link[rel=stylesheet]')).filter((l) => /fonts\.googleapis|css\/(site|forms)\.css/.test(l.href)).map((l) => `<link rel="stylesheet" href="${esc(l.href)}">`).join('');
+      const doc = fr.contentDocument;
+      doc.open();
+      doc.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=794"><base href="${esc(location.href)}">${links}<style>html,body{margin:0;padding:0;background:#fff;width:794px}</style></head><body></body></html>`);
+      doc.close();
+      await new Promise((r) => { if (doc.readyState === 'complete') r(); else fr.onload = r; setTimeout(r, 4000); });
+      doc.body.innerHTML = html;
+      try { await doc.fonts.ready; } catch (e) { /* পুরনো ব্রাউজার */ }
+      // ছবি ফাইলের ভেতরে বসানো (তাহলে লোগো ও ছবি আসে)
+      await Promise.all(Array.from(doc.images).map(async (im) => { if (/^data:/.test(im.getAttribute('src') || '')) return; try { im.src = await toDataUrl(im.src); } catch (e) { /* যেমন আছে */ } }));
+      await Promise.all(Array.from(doc.images).map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; setTimeout(r, 4000); })));
+      const pages = Array.from(doc.body.children);
+      const out = new global.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
       for (let i = 0; i < pages.length; i++) {
-        const canvas = await global.html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', useCORS: true });
-        if (i) doc.addPage();
+        const opt = { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 794, windowHeight: 1123 };
+        let canvas = null;
+        try { canvas = await global.html2canvas(pages[i], Object.assign({ foreignObjectRendering: true }, opt)); if (blankCanvas(canvas)) canvas = null; } catch (e) { canvas = null; }
+        if (!canvas) canvas = await global.html2canvas(pages[i], opt);
+        if (i) out.addPage();
         const w = 210, h = Math.min(297, canvas.height * w / canvas.width);
-        doc.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h);
+        out.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h);
       }
-      doc.save(filename);
-    } finally { host.remove(); }
+      const url = URL.createObjectURL(out.output('blob'));
+      const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } finally { fr.remove(); }
   }
 
   global.AdmissionForm = { render, pdf, esc, FEE_KEYS, feeItems, feeTotal, feesFor, hasFees, legacy, norm };
