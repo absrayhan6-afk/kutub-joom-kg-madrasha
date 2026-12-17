@@ -194,3 +194,9 @@ button, input, select { font: inherit; }
 
 .rc-apply { display: block; text-align: center; margin: -6px 22px 18px; font-weight: 700; color: var(--g700); }
 .adm-note { margin: 10px 4px 0; color: var(--ink-soft); font-size: 15px; }
+
+/* মাদ্রাসা পরিচিতি */
+.about-card { background: #fff; border: 1px solid var(--line, #d5e6da); border-radius: 18px; padding: 18px 20px; box-shadow: var(--shadow, 0 10px 30px rgba(0,0,0,.08)); line-height: 1.7; }
+.about-card p { margin: 0 0 10px; }
+.about-fb { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; background: #1877f2; color: #fff; text-decoration: none; font-weight: 700; padding: 9px 16px; border-radius: 12px; }
+.about-fb svg { width: 20px; height: 20px; fill: #fff; }
