@@ -100,7 +100,8 @@
   // ফরমের PDF: আলাদা A4 মাপের ফ্রেমে (794 × 1123) ফরম সাজিয়ে ব্রাউজারের নিজের রেন্ডারিংয়ে ছবি তোলা হয়,
   // তাই মোবাইলেও লেখা সরে যায় না বা একটার ওপর আরেকটা পড়ে না। না হলে সাধারণ পদ্ধতিতে।
   function blankCanvas(cv) {
-    try { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let dark = 0; for (let i = 0; i < d.length; i += 4 * 97) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) dark++; return dark < 50; } catch (e) { return true; }
+    // প্রায় পুরো সাদা বা প্রায় পুরো কালো হলে ছবি ঠিকমতো ওঠেনি
+    try { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let dark = 0, all = 0; for (let i = 0; i < d.length; i += 4 * 97) { all++; if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200 || d[i + 3] < 200) dark++; } return dark < 50 || dark > all * 0.9; } catch (e) { return true; }
   }
   const toDataUrl = async (src) => { const bl = await (await fetch(src)).blob(); return new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = j; fr.readAsDataURL(bl); }); };
   // opt.landscape: আড়াআড়ি A4 (শিট প্রিন্টের জন্য)
@@ -113,27 +114,29 @@
     fr.style.cssText = `position:fixed;left:-12000px;top:0;width:${PW}px;height:${PH}px;border:0;background:#fff`;
     document.body.appendChild(fr);
     try {
-      const links = Array.from(document.querySelectorAll('link[rel=stylesheet]')).filter((l) => /fonts\.googleapis|css\/(site|forms)\.css/.test(l.href)).map((l) => `<link rel="stylesheet" href="${esc(l.href)}">`).join('');
+      // opt.fast: পাতার নিজের স্টাইল আছে, বাইরের ফন্ট/স্টাইল লোডের অপেক্ষা নেই
+      const links = opt.fast ? '' : Array.from(document.querySelectorAll('link[rel=stylesheet]')).filter((l) => /fonts\.googleapis|css\/(site|forms)\.css/.test(l.href)).map((l) => `<link rel="stylesheet" href="${esc(l.href)}">`).join('');
       const doc = fr.contentDocument;
       doc.open();
       doc.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${PW}"><base href="${esc(location.href)}">${links}<style>html,body{margin:0;padding:0;background:#fff;width:${PW}px}</style></head><body></body></html>`);
       doc.close();
       await new Promise((r) => { if (doc.readyState === 'complete') r(); else fr.onload = r; setTimeout(r, 4000); });
       doc.body.innerHTML = html;
-      try { await doc.fonts.ready; } catch (e) { /* পুরনো ব্রাউজার */ }
+      if (!opt.fast) { try { await doc.fonts.ready; } catch (e) { /* পুরনো ব্রাউজার */ } }
       // ছবি ফাইলের ভেতরে বসানো (তাহলে লোগো ও ছবি আসে)
       await Promise.all(Array.from(doc.images).map(async (im) => { if (/^data:/.test(im.getAttribute('src') || '')) return; try { im.src = await toDataUrl(im.src); } catch (e) { /* যেমন আছে */ } }));
       await Promise.all(Array.from(doc.images).map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; setTimeout(r, 4000); })));
       const pages = Array.from(doc.body.children);
       const out = new global.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: L ? 'landscape' : 'portrait' });
       for (let i = 0; i < pages.length; i++) {
-        const o2 = { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: PW, windowHeight: PH };
+        doc.body.replaceChildren(pages[i]); // একবারে একটি পাতা, সবসময় ফ্রেমের উপরে
+        const o2 = { scale: opt.fast ? 1.6 : 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: PW, windowHeight: PH };
         let canvas = null;
         try { canvas = await global.html2canvas(pages[i], Object.assign({ foreignObjectRendering: true }, o2)); if (blankCanvas(canvas)) canvas = null; } catch (e) { canvas = null; }
         if (!canvas) canvas = await global.html2canvas(pages[i], o2);
         if (i) out.addPage();
         const w = L ? 297 : 210, h = Math.min(L ? 210 : 297, canvas.height * w / canvas.width);
-        out.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h);
+        out.addImage(canvas.toDataURL('image/jpeg', opt.fast ? 0.85 : 0.92), 'JPEG', 0, 0, w, h, undefined, 'FAST');
       }
       const url = URL.createObjectURL(out.output('blob'));
       const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
