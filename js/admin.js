@@ -608,18 +608,24 @@
     const to = /শ্রেণি$/.test(next) ? next.replace(/শ্রেণি$/, 'শ্রেণিতে') : `${next} শ্রেণিতে`;
     return `${cur} থেকে ${to} উত্তীর্ণ`;
   }
+  // বিষয়ের নাম সংক্ষেপে (শিক্ষকদের শিটের শিরোনামে)
+  function shortSub(n) {
+    return String(n || '').replace(/\s*মৌখিক/g, ' (মৌ.)').replace(/\s*লিখিত/g, ' (লি.)').replace(/\s*ব্যবহারিক/g, ' (ব্য.)')
+      .replace(/\s+শরী?ফ/g, '').replace(/আমপারা/g, 'আম.').replace(/ও মাসায়েল/g, 'ও মাসা.').replace(/\s{2,}/g, ' ').trim();
+  }
   function drawSheetPages(kind, d, year, exam, signImg) {
     const L = kind === 'teacher', W = L ? 1123 : 794, H = L ? 794 : 1123, S = 2;
-    const pad = L ? 28 : 36, tw = W - 2 * pad;
+    // শিক্ষকদের শিট: ডান পাশে প্রায় ৪০ মিমি খালি (প্রিন্টারে কাটা না যায়), বাঁয়ে সরু মার্জিন
+    const pad = L ? 18 : 36, padR = L ? 151 : 36, tw = W - pad - padR, cxm = pad + tw / 2;
     let cols;
     if (L) {
-      const fixed = [58, 190], tail = [66, 52, 66], sw = Math.max(34, (tw - 250 - 184) / Math.max(1, d.subjects.length));
+      const fixed = [40, 150], tail = [46, 40, 46], sw = Math.max(26, (tw - 190 - 132) / Math.max(1, d.subjects.length));
       cols = [...fixed, ...d.subjects.map(() => sw), ...tail];
       const sum = cols.reduce((a, b) => a + b, 0); cols = cols.map((c) => c * tw / sum);
     } else {
       cols = [100, tw - 100 - 110 - 120, 110, 120];
     }
-    const heads = L ? ['পুরাতন রোল', 'শিক্ষার্থীর নাম', ...d.subjects.map((s) => s.name), 'মোট নাম্বার', 'GPA', 'নতুন রোল'] : ['পুরাতন রোল', 'শিক্ষার্থীর নাম', 'GPA', 'নতুন রোল'];
+    const heads = L ? ['পুরাতন রোল', 'শিক্ষার্থীর নাম', ...d.subjects.map((s) => shortSub(s.name)), 'মোট নাম্বার', 'GPA', 'নতুন রোল'] : ['পুরাতন রোল', 'শিক্ষার্থীর নাম', 'GPA', 'নতুন রোল'];
     const gpaCol = L ? heads.length - 2 : 2;
     const cell = (r) => L
       ? [bnNum(r.student.roll), r.student.name, ...r.rows.map((x) => (x.mark == null ? '' : bnNum(x.mark))), r.total ? bnNum(r.total) : '', gpaText(r), newRollText(r)]
@@ -639,26 +645,32 @@
       };
       // মাথা
       let y = pad + 14;
-      txt(settings.name, W / 2, y, { px: L ? 26 : 26, bold: true, align: 'center', max: tw });
-      y += 28; txt(L ? 'শিক্ষকদের মার্কশিট' : 'পরীক্ষার ফলাফল', W / 2, y, { px: 18, bold: true, align: 'center' });
+      txt(settings.name, cxm, y, { px: L ? 26 : 26, bold: true, align: 'center', max: tw });
+      y += 28; txt(L ? 'শিক্ষকদের মার্কশিট' : 'পরীক্ষার ফলাফল', cxm, y, { px: 18, bold: true, align: 'center' });
       y += 22;
       const seg = [['শ্রেণি: ', 0], [className(d.classId), 1], ['   |   পরীক্ষা: ', 0], [C.examName(exam), 1], ['   |   সাল: ', 0], [bnNum(year), 1]];
       let segW = 0; seg.forEach(([t, b]) => { g.font = font(b ? 700 : 400, 14); segW += g.measureText(t).width; });
-      let sx = W / 2 - segW / 2; seg.forEach(([t, b]) => { txt(t, sx, y, { px: 14, bold: !!b }); g.font = font(b ? 700 : 400, 14); sx += g.measureText(t).width; });
-      y += 21; txt(promoteLine(d.classId), W / 2, y, { px: 15, bold: true, align: 'center', max: tw });
+      let sx = cxm - segW / 2; seg.forEach(([t, b]) => { txt(t, sx, y, { px: 14, bold: !!b }); g.font = font(b ? 700 : 400, 14); sx += g.measureText(t).width; });
+      y += 21; txt(promoteLine(d.classId), cxm, y, { px: 15, bold: true, align: 'center', max: tw });
       // টেবিল
-      const top = y + 16, footTop = H - (L ? 112 : 124), headH = L ? 40 : 44;
+      const top = y + 16, footTop = H - (L ? 112 : 124), headH = L ? 46 : 44;
       const rh = Math.max(14, Math.min(L ? 34 : 44, Math.floor((footTop - top - headH) / Math.max(chunk.length, 12))));
-      const fs = Math.max(10, Math.min(L ? (d.subjects.length > 12 ? 11.5 : 13) : 17, rh * (L ? 0.62 : 0.55)));
+      const fs = Math.max(9, Math.min(L ? (d.subjects.length > 12 ? 11 : 12.5) : 17, rh * (L ? 0.62 : 0.55)));
       const xs = [pad]; cols.forEach((c) => xs.push(xs[xs.length - 1] + c));
       const bottom = top + headH + rh * chunk.length;
       g.lineWidth = 1;
       // শিরোনামের ঘর (দুই লাইনে ভাঙা যায়)
       heads.forEach((h, i) => {
-        const w = cols[i] - 6, cx = xs[i] + cols[i] / 2; g.font = font(700, L ? 13 : 16, h === 'GPA');
+        const w = cols[i] - 4, cx = xs[i] + cols[i] / 2, hp = L ? 11.5 : 16, en = h === 'GPA';
+        g.font = font(700, hp, en);
         let lines = [h];
-        if (g.measureText(h).width > w && h.includes(' ')) { const ws = h.split(' '); let a = ws[0], k = 1; while (k < ws.length && g.measureText(a + ' ' + ws[k]).width <= w * 0.75) { a += ' ' + ws[k]; k++; } lines = [a, ws.slice(k).join(' ')]; }
-        lines.forEach((ln, j) => txt(ln, cx, top + headH / 2 + (j - (lines.length - 1) / 2) * 15, { px: L ? 13 : 16, bold: true, align: 'center', max: w, en: h === 'GPA' }));
+        if (g.measureText(h).width > w && h.includes(' ')) {
+          lines = []; let cur = '';
+          h.split(' ').forEach((wd) => { const t = cur ? cur + ' ' + wd : wd; if (cur && g.measureText(t).width > w) { lines.push(cur); cur = wd; } else cur = t; });
+          if (cur) lines.push(cur); if (lines.length > 3) lines = [lines[0], lines[1], lines.slice(2).join(' ')];
+        }
+        const lh = hp + 1.5;
+        lines.forEach((ln, j) => txt(ln, cx, top + headH / 2 + (j - (lines.length - 1) / 2) * lh, { px: hp, bold: true, align: 'center', max: w, en }));
       });
       chunk.forEach((r, k) => {
         const cy = top + headH + rh * k + rh / 2;
@@ -675,8 +687,8 @@
       // নিচে: তারিখ (বাঁয়ে) আর স্বাক্ষর → প্রধান শিক্ষক → মাদ্রাসার নাম (ডানে), দুটোই একটু ভেতরের দিকে
       const fy = H - (L ? 26 : 30);
       const dateLabel = 'ফলাফল প্রকাশের তারিখ: '; g.font = font(400, 15);
-      const lx = pad + (L ? 70 : 30); txt(dateLabel, lx, fy, { px: 15 }); txt(todayBn(), lx + g.measureText(dateLabel).width, fy, { px: 15, bold: true });
-      const bw = L ? 300 : 280, bx = W - pad - (L ? 70 : 30) - bw / 2;
+      const lx = pad + (L ? 40 : 30); txt(dateLabel, lx, fy, { px: 15 }); txt(todayBn(), lx + g.measureText(dateLabel).width, fy, { px: 15, bold: true });
+      const bw = L ? 290 : 280, bx = pad + tw - (L ? 30 : 30) - bw / 2;
       if (signImg) { const ih = 34, iw = Math.min(bw * 0.7, ih * signImg.width / signImg.height); g.drawImage(signImg, bx - iw / 2, fy - 72, iw, ih); }
       g.beginPath(); g.moveTo(bx - bw / 2, fy - 34); g.lineTo(bx + bw / 2, fy - 34); g.stroke();
       txt('প্রধান শিক্ষক', bx, fy - 22, { px: 15, bold: true, align: 'center' });
