@@ -103,18 +103,20 @@
     try { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let dark = 0; for (let i = 0; i < d.length; i += 4 * 97) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) dark++; return dark < 50; } catch (e) { return true; }
   }
   const toDataUrl = async (src) => { const bl = await (await fetch(src)).blob(); return new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = j; fr.readAsDataURL(bl); }); };
-  async function pdf(html, filename) {
+  // opt.landscape: আড়াআড়ি A4 (শিট প্রিন্টের জন্য)
+  async function pdf(html, filename, opt) {
+    opt = opt || {}; const L = !!opt.landscape, PW = L ? 1123 : 794, PH = L ? 794 : 1123;
     await load('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     await load('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
     const fr = document.createElement('iframe');
     fr.setAttribute('aria-hidden', 'true');
-    fr.style.cssText = 'position:fixed;left:-12000px;top:0;width:794px;height:1123px;border:0;background:#fff';
+    fr.style.cssText = `position:fixed;left:-12000px;top:0;width:${PW}px;height:${PH}px;border:0;background:#fff`;
     document.body.appendChild(fr);
     try {
       const links = Array.from(document.querySelectorAll('link[rel=stylesheet]')).filter((l) => /fonts\.googleapis|css\/(site|forms)\.css/.test(l.href)).map((l) => `<link rel="stylesheet" href="${esc(l.href)}">`).join('');
       const doc = fr.contentDocument;
       doc.open();
-      doc.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=794"><base href="${esc(location.href)}">${links}<style>html,body{margin:0;padding:0;background:#fff;width:794px}</style></head><body></body></html>`);
+      doc.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${PW}"><base href="${esc(location.href)}">${links}<style>html,body{margin:0;padding:0;background:#fff;width:${PW}px}</style></head><body></body></html>`);
       doc.close();
       await new Promise((r) => { if (doc.readyState === 'complete') r(); else fr.onload = r; setTimeout(r, 4000); });
       doc.body.innerHTML = html;
@@ -123,14 +125,14 @@
       await Promise.all(Array.from(doc.images).map(async (im) => { if (/^data:/.test(im.getAttribute('src') || '')) return; try { im.src = await toDataUrl(im.src); } catch (e) { /* যেমন আছে */ } }));
       await Promise.all(Array.from(doc.images).map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; setTimeout(r, 4000); })));
       const pages = Array.from(doc.body.children);
-      const out = new global.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const out = new global.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: L ? 'landscape' : 'portrait' });
       for (let i = 0; i < pages.length; i++) {
-        const opt = { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 794, windowHeight: 1123 };
+        const o2 = { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: PW, windowHeight: PH };
         let canvas = null;
-        try { canvas = await global.html2canvas(pages[i], Object.assign({ foreignObjectRendering: true }, opt)); if (blankCanvas(canvas)) canvas = null; } catch (e) { canvas = null; }
-        if (!canvas) canvas = await global.html2canvas(pages[i], opt);
+        try { canvas = await global.html2canvas(pages[i], Object.assign({ foreignObjectRendering: true }, o2)); if (blankCanvas(canvas)) canvas = null; } catch (e) { canvas = null; }
+        if (!canvas) canvas = await global.html2canvas(pages[i], o2);
         if (i) out.addPage();
-        const w = 210, h = Math.min(297, canvas.height * w / canvas.width);
+        const w = L ? 297 : 210, h = Math.min(L ? 210 : 297, canvas.height * w / canvas.width);
         out.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h);
       }
       const url = URL.createObjectURL(out.output('blob'));

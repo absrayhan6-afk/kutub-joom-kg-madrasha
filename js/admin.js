@@ -516,6 +516,73 @@
       ...results.slice().sort((a, b) => (a.rank || 9999) - (b.rank || 9999) || C.num(a.student.roll) - C.num(b.student.roll)).map((r) => { const a = C.attendance(m.totalDays, att[r.student.id]); return [r.rank || '', Number(r.student.roll), r.student.name, r.student.nameEn || '', r.student.reg, ...r.rows.map((x) => (x.mark == null ? '' : x.mark)), r.total, Number(C.fix2(r.average)), Number(C.fix2(r.gpa)), r.status === 'incomplete' ? '' : r.grade, C.STATUS[r.status].en, r.fails || 0, a ? a.total : '', a ? a.present : '', a ? a.absent : '']; })];
   }
   const snapOf = (r, e, y, c, marks) => U.snapshot(r, e, y, cls(c), C.attendance((marks || {}).totalDays, ((marks || {}).attendance || {})[r.student.id]));
+  // ---------- শিট প্রিন্ট: শিক্ষকদের মার্কশিট (আড়াআড়ি) ও নোটিশ বোর্ডের ফলাফল (খাড়া), A4 ----------
+  // একটি শ্রেণির তথ্য: শিক্ষার্থী (পুরাতন রোল অনুযায়ী), বিষয়, ফলাফল ও নতুন রোল (মেধাক্রম)
+  async function sheetData(classId, year, exam) {
+    const [students, subjects, marks] = await Promise.all([store.listStudents({ year, classId }), store.listSubjects(classId), store.getMarks(year, exam, classId)]);
+    if (!students.length) return null;
+    const res = C.classResults(students, subjects, marks.entries || {});
+    const rows = res.slice().sort((a, b) => C.num(a.student.roll) - C.num(b.student.roll));
+    return { classId, subjects, rows };
+  }
+  const gpaText = (r) => r.status === 'pass' ? C.fix2(r.gpa) : r.status === 'special' ? 'বিশেষ' : r.status === 'fail' ? 'F' : '—';
+  const newRollText = (r) => r.newRoll ? String(r.newRoll) : r.status === 'fail' ? 'অকৃতকার্য' : '—';
+  const SHEET_CSS = `<style>
+    .sh-page{box-sizing:border-box;background:#fff;color:#111;font-family:'SutonnyOMJ','Noto Serif Bengali','Hind Siliguri',serif;display:flex;flex-direction:column;overflow:hidden}
+    .sh-l{width:1123px;height:794px;padding:30px 34px 24px}.sh-p{width:794px;height:1123px;padding:40px 44px 30px}
+    .sh-head{text-align:center;margin-bottom:10px}.sh-head h1{margin:0;font-size:26px;font-weight:800;color:#0b4d2c}.sh-head h2{margin:4px 0 0;font-size:19px;font-weight:700}.sh-head p{margin:3px 0 0;font-size:15px}
+    .sh-t{width:100%;border-collapse:collapse;table-layout:fixed}.sh-t th,.sh-t td{border:1.6px solid #111;text-align:center;vertical-align:middle;padding:2px 4px;overflow:hidden}
+    .sh-t th{font-weight:800;background:#fff}.sh-t td.nm{text-align:left;padding-left:8px}
+    .sh-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;font-size:14px;padding-top:8px}.sh-sign{text-align:center;min-width:180px;border-top:1.5px solid #111;padding-top:3px;font-weight:700}
+  </style>`;
+  function sheetHead(d, year, exam, title) {
+    return `<div class="sh-head"><h1>${esc(settings.name)}</h1><h2>${esc(title)}</h2><p>শ্রেণি: <b>${esc(className(d.classId))}</b> &nbsp;·&nbsp; পরীক্ষা: <b>${esc(C.examName(exam))}</b> &nbsp;·&nbsp; সাল: <b>${esc(year)}</b></p></div>`;
+  }
+  // শিক্ষকদের মার্কশিট: পুরাতন রোল | নাম | প্রতিটি বিষয় | মোট নাম্বার | GPA | নতুন রোল
+  function teacherPages(d, year, exam) {
+    const per = 14, pages = [], n = Math.max(1, Math.ceil(d.rows.length / per));
+    const subW = Math.max(46, Math.floor(560 / Math.max(1, d.subjects.length)));
+    const fs = d.subjects.length > 10 ? 12 : 14;
+    for (let p = 0; p < n; p++) {
+      const chunk = d.rows.slice(p * per, (p + 1) * per);
+      pages.push(`<div class="sh-page sh-l">${SHEET_CSS}${sheetHead(d, year, exam, 'শিক্ষকদের মার্কশিট')}
+        <table class="sh-t" style="font-size:${fs}px"><colgroup><col style="width:70px"><col style="width:200px">${d.subjects.map(() => `<col style="width:${subW}px">`).join('')}<col style="width:80px"><col style="width:64px"><col style="width:76px"></colgroup>
+        <thead><tr style="height:52px"><th>পুরাতন রোল</th><th>শিক্ষার্থীর নাম</th>${d.subjects.map((s) => `<th>${esc(s.name)}</th>`).join('')}<th>মোট নাম্বার</th><th>GPA</th><th>নতুন রোল</th></tr></thead>
+        <tbody>${chunk.map((r) => `<tr style="height:38px"><td>${esc(r.student.roll)}</td><td class="nm">${esc(r.student.name)}</td>${r.rows.map((x) => `<td>${x.mark == null ? '' : x.mark}</td>`).join('')}<td>${r.total || ''}</td><td>${gpaText(r)}</td><td>${newRollText(r)}</td></tr>`).join('')}</tbody></table>
+        <div class="sh-foot"><span>পাতা ${p + 1} / ${n}</span><span class="sh-sign">শ্রেণি শিক্ষকের স্বাক্ষর</span></div></div>`);
+    }
+    return pages;
+  }
+  // নোটিশ বোর্ডের ফলাফল: পুরাতন রোল | নাম | GPA | নতুন রোল
+  function noticePages(d, year, exam) {
+    const per = 18, pages = [], n = Math.max(1, Math.ceil(d.rows.length / per));
+    for (let p = 0; p < n; p++) {
+      const chunk = d.rows.slice(p * per, (p + 1) * per);
+      pages.push(`<div class="sh-page sh-p">${SHEET_CSS}${sheetHead(d, year, exam, 'পরীক্ষার ফলাফল')}
+        <table class="sh-t" style="font-size:17px"><colgroup><col style="width:110px"><col><col style="width:120px"><col style="width:130px"></colgroup>
+        <thead><tr style="height:58px"><th>পুরাতন রোল</th><th>শিক্ষার্থীর নাম</th><th>GPA</th><th>নতুন রোল</th></tr></thead>
+        <tbody>${chunk.map((r) => `<tr style="height:47px"><td>${esc(r.student.roll)}</td><td class="nm">${esc(r.student.name)}</td><td><b>${gpaText(r)}</b></td><td><b>${newRollText(r)}</b></td></tr>`).join('')}</tbody></table>
+        <div class="sh-foot"><span>প্রকাশের তারিখ: ${new Date().toLocaleDateString('en-GB')} &nbsp; · &nbsp; পাতা ${p + 1} / ${n}</span><span class="sh-sign">${images.sign ? `<img src="${esc(images.sign)}" alt="" style="height:34px;display:block;margin:0 auto 2px">` : ''}প্রধান শিক্ষক</span></div></div>`);
+    }
+    return pages;
+  }
+  async function makeSheets(kind, format, classIds, year, exam) {
+    const all = [];
+    for (const c of classIds) { const d = await sheetData(c, year, exam); if (d) all.push(d); }
+    if (!all.length) return toast('নির্বাচিত শ্রেণিতে কোনো শিক্ষার্থী নেই।', true);
+    const label = kind === 'teacher' ? 'Teachers Marksheet' : 'Notice Board Result';
+    const scope = classIds.length > 1 ? 'All Classes' : classEn(classIds[0]);
+    const fname = `${label} - ${safeName(scope)} - ${C.examEn(exam)} ${year}`;
+    if (format === 'xlsx') {
+      const sheets = all.map((d) => ({ name: classEn(d.classId), rows: kind === 'teacher'
+        ? [['পুরাতন রোল', 'শিক্ষার্থীর নাম', ...d.subjects.map((s) => s.name), 'মোট নাম্বার', 'GPA', 'নতুন রোল'], ...d.rows.map((r) => [r.student.roll, r.student.name, ...r.rows.map((x) => (x.mark == null ? '' : x.mark)), r.total || '', gpaText(r), newRollText(r)])]
+        : [['পুরাতন রোল', 'শিক্ষার্থীর নাম', 'GPA', 'নতুন রোল'], ...d.rows.map((r) => [r.student.roll, r.student.name, gpaText(r), newRollText(r)])] }));
+      return excel(fname, sheets);
+    }
+    const pages = all.flatMap((d) => (kind === 'teacher' ? teacherPages(d, year, exam) : noticePages(d, year, exam)));
+    toast('PDF তৈরি হচ্ছে…');
+    try { await window.AdmissionForm.pdf(pages.join(''), fname + '.pdf', { landscape: kind === 'teacher' }); toast('PDF ডাউনলোড হয়েছে'); } catch (e) { fail(e); }
+  }
   VIEWS.marks = async (v) => {
     const cl = myClasses();
     if (!cl.length) { v.innerHTML = '<div class="card note">আপনাকে এখনো কোনো শ্রেণি দেওয়া হয়নি। প্রিন্সিপালের সাথে যোগাযোগ করুন।</div>'; return; }
@@ -527,7 +594,12 @@
       <label class="fld w-sm"><span>মোট কার্যদিবস</span><input id="mDays" inputmode="numeric" placeholder="যেমন 90"></label>
       <button class="btn btn-green" id="mSave" type="button">${ic('save')}Save Marks</button>
       <button class="btn btn-ghost" id="mXls" type="button">${ic('down')}Excel (পুরো শ্রেণি)</button>
-    </div></section><div id="mNote"></div><section class="card"><div class="tbl-wrap" id="mGrid"></div><p class="muted">প্রতিটি ঘরে প্রাপ্ত নম্বর লিখুন। Enter চাপলে পরের ঘরে যাবে। "উপস্থিত" ঘরে কত দিন উপস্থিত ছিল লিখুন, অনুপস্থিত নিজে থেকে হিসাব হবে (মার্কশিটে দেখাবে)। 1–2 বিষয়ে অকৃতকার্য হলে "বিশেষ বিবেচনা" (মেধাক্রম সবার শেষে), 3 বা বেশি বিষয়ে অকৃতকার্য হলে FAIL (মেধাক্রম নেই)।</p></section>`;
+    </div></section>
+    <section class="card"><h2 style="margin-top:0">প্রিন্ট শিট (A4) — PDF ও Excel</h2><p class="muted" style="margin:0 0 10px">উপরে বাছাই করা সাল ও পরীক্ষার সংরক্ষণ করা নম্বর থেকে তৈরি হয়। নতুন রোল = মেধাক্রম।</p>
+      <div class="toolbar" style="align-items:flex-end"><label class="fld w-md"><span>কোন শ্রেণি</span><select id="shScope"><option value="one">উপরে বাছাই করা শ্রেণি</option><option value="all">সব শ্রেণি</option></select></label>
+        <div class="sh-btns"><b>শিক্ষকদের মার্কশিট</b><span class="muted">আড়াআড়ি · বিষয়ভিত্তিক নম্বর</span><div class="toolbar"><button class="btn btn-sm btn-green" type="button" data-sheet="teacher|pdf">${ic('down')}PDF</button><button class="btn btn-sm btn-ghost" type="button" data-sheet="teacher|xlsx">${ic('down')}Excel</button></div></div>
+        <div class="sh-btns"><b>শিক্ষার্থীদের ফলাফল (নোটিশ বোর্ড)</b><span class="muted">খাড়া · GPA ও নতুন রোল</span><div class="toolbar"><button class="btn btn-sm btn-green" type="button" data-sheet="notice|pdf">${ic('down')}PDF</button><button class="btn btn-sm btn-ghost" type="button" data-sheet="notice|xlsx">${ic('down')}Excel</button></div></div></div></section>
+    <div id="mNote"></div><section class="card"><div class="tbl-wrap" id="mGrid"></div><p class="muted">প্রতিটি ঘরে প্রাপ্ত নম্বর লিখুন। Enter চাপলে পরের ঘরে যাবে। "উপস্থিত" ঘরে কত দিন উপস্থিত ছিল লিখুন, অনুপস্থিত নিজে থেকে হিসাব হবে (মার্কশিটে দেখাবে)। 1–2 বিষয়ে অকৃতকার্য হলে "বিশেষ বিবেচনা" (মেধাক্রম সবার শেষে), 3 বা বেশি বিষয়ে অকৃতকার্য হলে FAIL (মেধাক্রম নেই)।</p></section>`;
     let students = [], subjects = [], data = { entries: {} }, dirty = false;
     const collect = () => {
       const entries = {};
@@ -584,6 +656,12 @@
     $('#mXls').onclick = () => excel(`Result ${classEn(ui.mClass)} ${C.examEn(ui.mExam)} ${ui.mYear}`, [{ name: classEn(ui.mClass), rows: resultRows(subjects, C.classResults(students, subjects, collect()), collectAtt()) }]);
     const change = async () => { if (dirty && !(await confirmBox('সংরক্ষণ করা হয়নি', 'নতুন লেখা নম্বর এখনো সংরক্ষণ হয়নি। সংরক্ষণ না করে অন্য তালিকায় যাবেন?', 'হ্যাঁ, যাব'))) { $('#mClass').value = ui.mClass; $('#mYear').value = ui.mYear; $('#mExam').value = ui.mExam; return; } load(); };
     $('#mClass').onchange = change; $('#mYear').onchange = change; $('#mExam').onchange = change;
+    $$('[data-sheet]', v).forEach((b) => { b.onclick = async () => {
+      if (dirty) return toast('আগে "Save Marks" চেপে নম্বর সংরক্ষণ করুন, তারপর শিট নিন।', true);
+      const [kind, format] = b.dataset.sheet.split('|');
+      const ids = $('#shScope').value === 'all' ? cl.map((c) => c.id) : [$('#mClass').value];
+      b.disabled = true; try { await makeSheets(kind, format, ids, $('#mYear').value, $('#mExam').value); } finally { b.disabled = false; }
+    }; });
     await load();
   };
 

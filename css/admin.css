@@ -338,3 +338,5 @@
 .rt-fee-v .rt-due th, .rt-fee-v .rt-due td { background: #f2f2f2; }
 .rt-fee-s .rt-sh { font-size: 10px; font-weight: 600; background: #fff; }
 .rt-fee-s .rt-signbox { min-width: 14mm; height: 10mm; }
+.sh-btns { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: #fafcfb; }
+.sh-btns .muted { font-size: 13px; }
