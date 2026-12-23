@@ -555,7 +555,7 @@
     const subW = Math.max(38, Math.floor(610 / Math.max(1, d.subjects.length)));
     const fs = d.subjects.length > 12 ? 11 : 13;
     return parts.map((chunk, p) => {
-      const rh = Math.max(18, Math.min(34, Math.floor(560 / Math.max(chunk.length, 12))));
+      const rh = Math.max(16, Math.min(34, Math.floor(525 / Math.max(chunk.length, 12))));
       return `<div class="sh-page sh-l">${SHEET_CSS}${sheetHead(d, year, exam, 'শিক্ষকদের মার্কশিট')}
         <table class="sh-t" style="font-size:${fs}px"><colgroup><col style="width:58px"><col style="width:190px">${d.subjects.map(() => `<col style="width:${subW}px">`).join('')}<col style="width:66px"><col style="width:50px"><col style="width:66px"></colgroup>
         <thead><tr style="height:40px"><th>পুরাতন রোল</th><th>শিক্ষার্থীর নাম</th>${d.subjects.map((s) => `<th>${esc(s.name)}</th>`).join('')}<th>মোট নাম্বার</th><th class="en">GPA</th><th>নতুন রোল</th></tr></thead>
@@ -567,7 +567,7 @@
   function noticePages(d, year, exam) {
     const parts = splitRows(d.rows, 35), n = parts.length;
     return parts.map((chunk, p) => {
-      const rh = Math.max(22, Math.min(44, Math.floor(880 / Math.max(chunk.length, 12))));
+      const rh = Math.max(21, Math.min(44, Math.floor(830 / Math.max(chunk.length, 12))));
       const fs = rh < 26 ? 15 : 17;
       return `<div class="sh-page sh-p">${SHEET_CSS}${sheetHead(d, year, exam, 'পরীক্ষার ফলাফল')}
         <table class="sh-t" style="font-size:${fs}px"><colgroup><col style="width:100px"><col><col style="width:110px"><col style="width:120px"></colgroup>
@@ -575,6 +575,17 @@
         <tbody>${chunk.map((r) => `<tr style="height:${rh}px"><td>${bnNum(r.student.roll)}</td><td class="nm">${esc(r.student.name)}</td><td class="en"><b>${gpaText(r)}</b></td><td><b>${newRollText(r)}</b></td></tr>`).join('')}</tbody></table>
         ${sheetFoot(p, n)}</div>`;
     });
+  }
+  // ওয়েবসাইটের বাংলা ফন্ট (Noto Serif Bengali, বিনামূল্যের) PDF-এর ভেতরে বসানো, তাই সব কম্পিউটার ও মোবাইলে একই রকম
+  let siteFontCss = null;
+  async function siteFontStyle() {
+    if (siteFontCss) return siteFontCss;
+    const get = async (w) => { const bl = await (await fetch(new URL(`assets/fonts/NotoSerifBengali-${w}.woff2`, location.href))).blob(); return new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = j; fr.readAsDataURL(bl); }); };
+    const [a, b] = await Promise.all([get(400), get(700)]);
+    // পাতার ক্যানভাসেও ফন্টটি যোগ (সাধারণ পদ্ধতিতে আঁকার জন্য)
+    try { for (const [w, u] of [['400', a], ['700', b]]) { const ff = new FontFace('KJSite', `url(${u})`, { weight: w }); await ff.load(); document.fonts.add(ff); } } catch (e) { /* না হলেও চলবে */ }
+    siteFontCss = `<style>@font-face{font-family:'KJSite';font-weight:400;src:url(${a}) format('woff2')}@font-face{font-family:'KJSite';font-weight:700;src:url(${b}) format('woff2')}.sh-page{font-family:'KJSite','Noto Serif Bengali',serif !important}.sh-page .en{font-family:Arial,Helvetica,sans-serif !important}</style>`;
+    return siteFontCss;
   }
   async function makeSheets(kind, format, classId, year, exam) {
     const d = await sheetData(classId, year, exam);
@@ -589,7 +600,12 @@
     }
     const pages = kind === 'teacher' ? teacherPages(d, year, exam) : noticePages(d, year, exam);
     toast('PDF তৈরি হচ্ছে…');
-    try { await window.AdmissionForm.pdf(pages.join(''), fname + '.pdf', { landscape: kind === 'teacher', fast: true }); toast('PDF ডাউনলোড হয়েছে'); } catch (e) { fail(e); }
+    try {
+      let html = pages.join('');
+      try { html = html.split(SHEET_CSS).join(SHEET_CSS + await siteFontStyle()); } catch (e) { /* ফন্ট না পেলে সাধারণ বাংলা ফন্টে */ }
+      await window.AdmissionForm.pdf(html, fname + '.pdf', { landscape: kind === 'teacher', fast: true, waitFonts: true });
+      toast('PDF ডাউনলোড হয়েছে');
+    } catch (e) { fail(e); }
   }
   VIEWS.marks = async (v) => {
     const cl = myClasses();

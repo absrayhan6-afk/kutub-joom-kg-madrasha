@@ -122,7 +122,7 @@
       doc.close();
       await new Promise((r) => { if (doc.readyState === 'complete') r(); else fr.onload = r; setTimeout(r, 4000); });
       doc.body.innerHTML = html;
-      if (!opt.fast) { try { await doc.fonts.ready; } catch (e) { /* পুরনো ব্রাউজার */ } }
+      if (!opt.fast || opt.waitFonts) { try { if (opt.waitFonts) await Promise.all(Array.from(doc.fonts).map((f) => f.load().catch(() => null))); await doc.fonts.ready; } catch (e) { /* পুরনো ব্রাউজার */ } }
       // ছবি ফাইলের ভেতরে বসানো (তাহলে লোগো ও ছবি আসে)
       await Promise.all(Array.from(doc.images).map(async (im) => { if (/^data:/.test(im.getAttribute('src') || '')) return; try { im.src = await toDataUrl(im.src); } catch (e) { /* যেমন আছে */ } }));
       await Promise.all(Array.from(doc.images).map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; setTimeout(r, 4000); })));
