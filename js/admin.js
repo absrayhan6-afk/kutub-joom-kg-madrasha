@@ -598,6 +598,16 @@
     try { await Promise.all([document.fonts.load("400 16px 'KJSite'", 'ক'), document.fonts.load("700 16px 'KJSite'", 'ক')]); } catch (e) { /* না পেলে কাছাকাছি ফন্ট */ }
   }
   const loadImgEl = (src) => new Promise((res) => { if (!src) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  // কোন শ্রেণি থেকে কোন শ্রেণিতে উত্তীর্ণ: শ্রেণির তালিকার পরেরটি; শেষ শ্রেণি হলে নাম থেকে পরের ক্রম (অষ্টম → নবম)
+  const ORD = ['প্রথম', 'দ্বিতীয়', 'তৃতীয়', 'চতুর্থ', 'পঞ্চম', 'ষষ্ঠ', 'সপ্তম', 'অষ্টম', 'নবম', 'দশম'];
+  function promoteLine(classId) {
+    const list = catalog.classes, i = list.findIndex((c) => c.id === classId);
+    const cur = className(classId);
+    let next = i >= 0 && list[i + 1] ? list[i + 1].name : '';
+    if (!next) { const k = ORD.findIndex((o) => cur.includes(o)); next = k >= 0 && ORD[k + 1] ? cur.replace(ORD[k], ORD[k + 1]) : 'পরবর্তী শ্রেণি'; }
+    const to = /শ্রেণি$/.test(next) ? next.replace(/শ্রেণি$/, 'শ্রেণিতে') : `${next} শ্রেণিতে`;
+    return `${cur} থেকে ${to} উত্তীর্ণ`;
+  }
   function drawSheetPages(kind, d, year, exam, signImg) {
     const L = kind === 'teacher', W = L ? 1123 : 794, H = L ? 794 : 1123, S = 2;
     const pad = L ? 28 : 36, tw = W - 2 * pad;
@@ -635,8 +645,9 @@
       const seg = [['শ্রেণি: ', 0], [className(d.classId), 1], ['   |   পরীক্ষা: ', 0], [C.examName(exam), 1], ['   |   সাল: ', 0], [bnNum(year), 1]];
       let segW = 0; seg.forEach(([t, b]) => { g.font = font(b ? 700 : 400, 14); segW += g.measureText(t).width; });
       let sx = W / 2 - segW / 2; seg.forEach(([t, b]) => { txt(t, sx, y, { px: 14, bold: !!b }); g.font = font(b ? 700 : 400, 14); sx += g.measureText(t).width; });
+      y += 21; txt(promoteLine(d.classId), W / 2, y, { px: 15, bold: true, align: 'center', max: tw });
       // টেবিল
-      const top = y + 16, footTop = H - (L ? 86 : 96), headH = L ? 40 : 44;
+      const top = y + 16, footTop = H - (L ? 112 : 124), headH = L ? 40 : 44;
       const rh = Math.max(14, Math.min(L ? 34 : 44, Math.floor((footTop - top - headH) / Math.max(chunk.length, 12))));
       const fs = Math.max(10, Math.min(L ? (d.subjects.length > 12 ? 11.5 : 13) : 17, rh * (L ? 0.62 : 0.55)));
       const xs = [pad]; cols.forEach((c) => xs.push(xs[xs.length - 1] + c));
