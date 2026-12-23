@@ -8,6 +8,9 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const marksId = (y, e, c) => `${y}_${e}_${c}`;
   const resultId = (y, e, c, roll, reg) => `${y}_${e}_${c}_${C.toEn(roll)}_${C.toEn(reg).replace(/[^0-9A-Za-z-]/g, '')}`;
+  // রেজিস্ট্রেশন ছাড়া দেখার জন্য ফলাফলের আলাদা কপি (শুধু যে সালে রেজিস্ট্রেশন লাগে না)
+  const openId = (y, e, c, roll) => `${y}_${e}_${c}_${C.toEn(roll)}_open`;
+  const regOptional = (y, s) => Number(y) < Number(C.toEn((s || {}).regRequiredFrom || '2027'));
   const ROLES = { principal: 'প্রিন্সিপাল', teacher: 'শিক্ষক', office: 'অফিস / কম্পিউটার' };
   // অফিস কর্মচারী আইডি কার্ডের জন্য শুধু এই তথ্যগুলো বদলাতে পারবেন
   const CARD_FIELDS = ['nameEn', 'fatherEn', 'address', 'phone', 'blood', 'card'];
@@ -41,6 +44,8 @@
     activeYear: String(new Date().getFullYear()),
     archivedYears: [],
     regStart: '1001',
+    // এই সালের আগের ফলাফল শুধু ক্লাস + রোল দিয়ে দেখা যায় (রেজিস্ট্রেশন নম্বর লাগে না)
+    regRequiredFrom: '2027',
     // ভর্তি ব্যানার (হোম পেজ)
     bTagline: 'ইসলাম শিক্ষা, নৈতিকতা ও আধুনিকতার সমন্বয়ে',
     bName1: 'কুতুবজোম ইসলামীয়া',
@@ -143,7 +148,8 @@
         need('principal'); const id = marksId(y, e, c);
         db.marks[id] = Object.assign(db.marks[id] || { year: String(y), exam: e, classId: c, entries: {} }, { published: true, publishedAt: Date.now() });
         Object.keys(db.results).filter((k) => k.startsWith(id + '_')).forEach((k) => delete db.results[k]);
-        results.forEach((r) => { db.results[resultId(y, e, c, r.roll, r.reg)] = clone(r); });
+        const open = regOptional(y, db.settings);
+        results.forEach((r) => { db.results[resultId(y, e, c, r.roll, r.reg)] = clone(r); if (open && r.roll) db.results[openId(y, e, c, r.roll)] = clone(r); });
         db.published = db.published || {}; db.published[id] = Date.now(); save();
       },
       async unpublish(y, e, c) {
@@ -152,7 +158,7 @@
         Object.keys(db.results).filter((k) => k.startsWith(id + '_')).forEach((k) => delete db.results[k]);
         if (db.published) delete db.published[id]; save();
       },
-      async findResult(q) { const r = db.results[resultId(q.year, q.exam, q.classId, q.roll, q.reg)]; return r ? clone(r) : null; },
+      async findResult(q) { const r = db.results[q.noReg ? openId(q.year, q.exam, q.classId, q.roll) : resultId(q.year, q.exam, q.classId, q.roll, q.reg)]; return r ? clone(r) : null; },
       async listNotices() { return clone((db.notices || []).slice().sort((a, b) => (b.pinned - a.pinned) || (b.date > a.date ? 1 : -1))); },
       async saveNotice(n) { need('principal'); n = Object.assign({ id: uid() }, n); const i = db.notices.findIndex((x) => x.id === n.id); if (i >= 0) db.notices[i] = n; else db.notices.push(n); save(); return n; },
       async deleteNotice(id) { need('principal'); db.notices = db.notices.filter((n) => n.id !== id); save(); },
@@ -203,7 +209,7 @@
       const attendanceMap = {}; students.forEach((s, i) => { attendanceMap[s.id] = 90 - (i % 5) * 2; });
       marks[id] = { year, exam: ex, classId: 'c1', entries, published: isPub, totalDays: 90, attendance: attendanceMap };
       if (isPub) {
-        C.classResults(students, subjects.filter((x) => x.classId === 'c1'), entries).forEach((r) => { const snap = snapshot(r, ex, year, cls, C.attendance(90, attendanceMap[r.student.id])); results[resultId(year, ex, 'c1', snap.roll, snap.reg)] = snap; });
+        C.classResults(students, subjects.filter((x) => x.classId === 'c1'), entries).forEach((r) => { const snap = snapshot(r, ex, year, cls, C.attendance(90, attendanceMap[r.student.id])); results[resultId(year, ex, 'c1', snap.roll, snap.reg)] = snap; if (regOptional(year)) results[openId(year, ex, 'c1', snap.roll)] = snap; });
         published[id] = Date.now();
       }
     });
@@ -390,7 +396,10 @@
         need('principal'); const id = marksId(y, e, c);
         const old = await all(query(collection(db, 'results'), where('key', '==', id)));
         const ops = old.map((r) => (b) => b.delete(doc(db, 'results', r.id)));
+        const sset = data(await getDoc(doc(db, 'public', 'settings'))) || {};
+        const open = regOptional(y, Object.assign({}, DEFAULT_SETTINGS, sset));
         results.forEach((r) => ops.push((b) => b.set(doc(db, 'results', resultId(y, e, c, r.roll, r.reg)), Object.assign({ key: id }, r))));
+        if (open) results.forEach((r) => { if (r.roll) ops.push((b) => b.set(doc(db, 'results', openId(y, e, c, r.roll)), Object.assign({ key: id }, r))); });
         ops.push((b) => b.set(doc(db, 'marks', id), { year: String(y), exam: e, classId: c, published: true, publishedAt: Date.now() }, { merge: true }));
         ops.push((b) => b.set(doc(db, 'public', 'catalog'), { published: { [id]: Date.now() } }, { merge: true }));
         await commitOps(ops);
@@ -404,7 +413,7 @@
         await commitOps(ops);
       }),
       findResult: async (q) => {
-        try { const s = await getDoc(doc(db, 'results', resultId(q.year, q.exam, q.classId, q.roll, q.reg))); return s.exists() ? s.data() : null; }
+        try { const s = await getDoc(doc(db, 'results', q.noReg ? openId(q.year, q.exam, q.classId, q.roll) : resultId(q.year, q.exam, q.classId, q.roll, q.reg))); return s.exists() ? s.data() : null; }
         catch (e) { throw fbError(e); }
       },
       listNotices: wrap(async () => (await all(collection(db, 'notices'))).sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || (b.date > a.date ? 1 : -1))),
@@ -454,5 +463,5 @@
     }
     return storePromise;
   };
-  global.StoreUtil = { snapshot, marksId, resultId, DEFAULT_SETTINGS, DEFAULT_CLASSES, ROLES, CARD_FIELDS, sampleRoutine };
+  global.StoreUtil = { snapshot, marksId, resultId, openId, regOptional, DEFAULT_SETTINGS, DEFAULT_CLASSES, ROLES, CARD_FIELDS, sampleRoutine };
 })(window);

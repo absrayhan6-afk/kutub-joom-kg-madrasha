@@ -72,7 +72,7 @@
     store = await window.getStore();
     if (store.mode === 'demo') $('#demoBar').hidden = false;
     [settings, images, catalog] = await Promise.all([store.getSettings(), store.getImages(), store.getCatalog()]);
-    applySettings(); fillSelects();
+    applySettings(); fillSelects(); regHint();
     renderNotices(await store.listNotices());
   } catch (e) {
     fillSelects();
@@ -177,13 +177,22 @@
     } catch (e) { apMsg(e.message || 'আবেদন জমা দেওয়া যায়নি। আবার চেষ্টা করুন।'); } finally { btn.disabled = false; }
   });
 
+  // যে সালে রেজিস্ট্রেশন নম্বর লাগে না, সেখানে ঘরটি ঐচ্ছিক
+  function regHint() {
+    const el = $('#fReg'); if (!el || !$('#fYear')) return;
+    const open = window.StoreUtil.regOptional($('#fYear').value, settings);
+    el.required = !open;
+    el.placeholder = open ? 'ঐচ্ছিক — খালি রাখলেও চলবে' : 'রেজিস্ট্রেশন নম্বর লিখুন';
+  }
+  if ($('#fYear')) { $('#fYear').addEventListener('change', regHint); setTimeout(regHint, 0); }
   $('#resultForm').addEventListener('submit', async (ev) => {
     ev.preventDefault(); msg('');
     const q = { classId: $('#fClass').value, exam: $('#fExam').value, roll: C.toEn($('#fRoll').value), reg: C.toEn($('#fReg').value), year: $('#fYear').value };
     if (!q.classId) return msg('ক্লাস নির্বাচন করুন।');
     if (!q.exam) return msg('পরীক্ষা নির্বাচন করুন।');
     if (!/^\d+$/.test(q.roll)) return msg('সঠিক রোল নম্বর লিখুন (শুধু সংখ্যা)।');
-    if (!q.reg) return msg('রেজিস্ট্রেশন নম্বর লিখুন।');
+    q.noReg = window.StoreUtil.regOptional(q.year, settings);
+    if (!q.reg && !q.noReg) return msg('রেজিস্ট্রেশন নম্বর লিখুন।');
     const btn = $('#searchBtn'); btn.disabled = true;
     const area = $('#resultArea');
     try {
@@ -204,7 +213,7 @@
         const cls = (catalog.classes.find((c) => c.id === q.classId) || {}).name || '';
         const published = catalog.published && catalog.published[key];
         area.innerHTML = `<div class="not-found"><h3>${published ? 'ফলাফল পাওয়া যায়নি' : 'ফলাফল এখনো প্রকাশিত হয়নি'}</h3><p>${published
-          ? `${esc(cls)}, ${C.examName(q.exam)} ${C.toBn(q.year)}: রোল ${C.toBn(q.roll)} ও রেজিস্ট্রেশন ${C.toBn(q.reg)} মিলছে না। নম্বর দুটি আবার দেখে লিখুন।`
+          ? `${esc(cls)}, ${C.examName(q.exam)} ${C.toBn(q.year)}: রোল ${C.toBn(q.roll)}${q.noReg ? '' : ` ও রেজিস্ট্রেশন ${C.toBn(q.reg)}`} মিলছে না। নম্বর দুটি আবার দেখে লিখুন।`
           : `${esc(cls)}, ${C.examName(q.exam)} ${C.toBn(q.year)} এর ফলাফল মাদ্রাসা কর্তৃপক্ষ এখনো প্রকাশ করেনি। প্রকাশের পর এখানে দেখা যাবে।`}</p></div><div class="result-actions"><button class="btn btn-ghost" type="button" id="againBtn">আবার চেষ্টা করুন</button></div>`;
       }
       $('#againBtn').onclick = () => { area.hidden = true; $('#result').scrollIntoView({ behavior: 'smooth' }); $('#fRoll').focus(); };
