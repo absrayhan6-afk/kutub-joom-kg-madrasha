@@ -617,14 +617,15 @@
     const L = kind === 'teacher', W = L ? 1123 : 794, H = L ? 794 : 1123, S = 2;
     // শিক্ষকদের শিট: ডান পাশে প্রায় ৪০ মিমি খালি (প্রিন্টারে কাটা না যায়), বাঁয়ে সরু মার্জিন
     // দুই শিটেই ডান পাশে প্রায় ৪০ মিমি খালি (প্রিন্টারে কাটা না যায়)
-    const pad = L ? 18 : 26, padR = 151, tw = W - pad - padR, cxm = pad + tw / 2;
+    // শিক্ষকদের শিট: ডানে প্রায় ৪০ মিমি খালি; নোটিশ বোর্ড: দুই পাশে সমান প্রায় ২০ মিমি
+    const pad = L ? 18 : 76, padR = L ? 151 : 76, tw = W - pad - padR, cxm = pad + tw / 2;
     let cols;
     if (L) {
       const fixed = [40, 150], tail = [46, 40, 46], sw = Math.max(26, (tw - 190 - 132) / Math.max(1, d.subjects.length));
       cols = [...fixed, ...d.subjects.map(() => sw), ...tail];
       const sum = cols.reduce((a, b) => a + b, 0); cols = cols.map((c) => c * tw / sum);
     } else {
-      cols = [78, tw - 78 - 80 - 86, 80, 86];
+      cols = [92, tw - 92 - 100 - 110, 100, 110];
     }
     const heads = L ? ['পুরাতন রোল', 'শিক্ষার্থীর নাম', ...d.subjects.map((s) => shortSub(s.name)), 'মোট নাম্বার', 'GPA', 'নতুন রোল'] : ['পুরাতন রোল', 'শিক্ষার্থীর নাম', 'GPA', 'নতুন রোল'];
     const gpaCol = L ? heads.length - 2 : 2;
@@ -696,8 +697,8 @@
       // নিচে: তারিখ (বাঁয়ে) আর স্বাক্ষর → প্রধান শিক্ষক → মাদ্রাসার নাম (ডানে), দুটোই একটু ভেতরের দিকে
       const fy = H - (L ? 26 : 30);
       const dateLabel = 'ফলাফল প্রকাশের তারিখ: '; g.font = font(400, 15);
-      const lx = pad + (L ? 40 : 10); txt(dateLabel, lx, fy, { px: 15 }); txt(todayBn(), lx + g.measureText(dateLabel).width, fy, { px: 15, bold: true });
-      const bw = L ? 290 : 250, bx = pad + tw - (L ? 30 : 6) - bw / 2;
+      const lx = pad + (L ? 40 : 0); txt(dateLabel, lx, fy, { px: 15 }); txt(todayBn(), lx + g.measureText(dateLabel).width, fy, { px: 15, bold: true });
+      const bw = L ? 290 : 250, bx = pad + tw - (L ? 30 : 0) - bw / 2;
       if (signImg) { const ih = 34, iw = Math.min(bw * 0.7, ih * signImg.width / signImg.height); g.drawImage(signImg, bx - iw / 2, fy - 72, iw, ih); }
       g.beginPath(); g.moveTo(bx - bw / 2, fy - 34); g.lineTo(bx + bw / 2, fy - 34); g.stroke();
       txt('প্রধান শিক্ষক', bx, fy - 22, { px: 15, bold: true, align: 'center' });
