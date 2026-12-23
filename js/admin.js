@@ -589,6 +589,100 @@
     siteFontCss = `<style>@font-face{font-family:'KJSite';font-weight:400;src:url(${a}) format('woff2')}@font-face{font-family:'KJSite';font-weight:700;src:url(${b}) format('woff2')}.sh-page{font-family:'SutonnyOMJ','Sutonny OMJ','KJSite','Noto Serif Bengali',serif !important}.sh-page .en{font-family:Arial,Helvetica,sans-serif !important}</style>`;
     return siteFontCss;
   }
+  // ---------- শিট সরাসরি আঁকা (ক্যানভাসে) ----------
+  // ওয়েবসাইটের বাংলা ফন্ট (Noto Serif Bengali, সাইটের সাথেই রাখা) দিয়ে প্রতিটি লেখা নিজে আঁকা হয়,
+  // তাই যেকোনো কম্পিউটার বা মোবাইলে একই ফন্ট ও একই সাজ আসে।
+  const BNF = "'KJSite', 'Noto Serif Bengali', serif", ENF = 'Arial, Helvetica, sans-serif';
+  async function ensureSiteFont() {
+    await siteFontStyle();
+    try { await Promise.all([document.fonts.load("400 16px 'KJSite'", 'ক'), document.fonts.load("700 16px 'KJSite'", 'ক')]); } catch (e) { /* না পেলে কাছাকাছি ফন্ট */ }
+  }
+  const loadImgEl = (src) => new Promise((res) => { if (!src) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  function drawSheetPages(kind, d, year, exam, signImg) {
+    const L = kind === 'teacher', W = L ? 1123 : 794, H = L ? 794 : 1123, S = 2;
+    const pad = L ? 28 : 36, tw = W - 2 * pad;
+    let cols;
+    if (L) {
+      const fixed = [58, 190], tail = [66, 52, 66], sw = Math.max(34, (tw - 250 - 184) / Math.max(1, d.subjects.length));
+      cols = [...fixed, ...d.subjects.map(() => sw), ...tail];
+      const sum = cols.reduce((a, b) => a + b, 0); cols = cols.map((c) => c * tw / sum);
+    } else {
+      cols = [100, tw - 100 - 110 - 120, 110, 120];
+    }
+    const heads = L ? ['পুরাতন রোল', 'শিক্ষার্থীর নাম', ...d.subjects.map((s) => s.name), 'মোট নাম্বার', 'GPA', 'নতুন রোল'] : ['পুরাতন রোল', 'শিক্ষার্থীর নাম', 'GPA', 'নতুন রোল'];
+    const gpaCol = L ? heads.length - 2 : 2;
+    const cell = (r) => L
+      ? [bnNum(r.student.roll), r.student.name, ...r.rows.map((x) => (x.mark == null ? '' : bnNum(x.mark))), r.total ? bnNum(r.total) : '', gpaText(r), newRollText(r)]
+      : [bnNum(r.student.roll), r.student.name, gpaText(r), newRollText(r)];
+    const parts = splitRows(d.rows, L ? 30 : 35);
+    return parts.map((chunk) => {
+      const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+      const g = cv.getContext('2d'); g.scale(S, S);
+      g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.strokeStyle = '#000'; g.textBaseline = 'middle';
+      const font = (w, px, en) => `${w} ${px}px ${en ? ENF : BNF}`;
+      // লেখা: জায়গায় না আঁটলে ছোট করে আঁটানো
+      const txt = (t, x, y, o) => {
+        o = o || {}; let px = o.px || 14; const en = o.en || (t && !/[\u0980-\u09FF]/.test(t) && /[0-9.F]/.test(t) && o.gpa);
+        g.font = font(o.bold ? 700 : 400, px, en);
+        if (o.max) while (px > 7 && g.measureText(t).width > o.max) { px -= 0.5; g.font = font(o.bold ? 700 : 400, px, en); }
+        g.textAlign = o.align || 'left'; g.fillText(t, x, y);
+      };
+      // মাথা
+      let y = pad + 14;
+      txt(settings.name, W / 2, y, { px: L ? 26 : 26, bold: true, align: 'center', max: tw });
+      y += 28; txt(L ? 'শিক্ষকদের মার্কশিট' : 'পরীক্ষার ফলাফল', W / 2, y, { px: 18, bold: true, align: 'center' });
+      y += 22;
+      const seg = [['শ্রেণি: ', 0], [className(d.classId), 1], ['   |   পরীক্ষা: ', 0], [C.examName(exam), 1], ['   |   সাল: ', 0], [bnNum(year), 1]];
+      let segW = 0; seg.forEach(([t, b]) => { g.font = font(b ? 700 : 400, 14); segW += g.measureText(t).width; });
+      let sx = W / 2 - segW / 2; seg.forEach(([t, b]) => { txt(t, sx, y, { px: 14, bold: !!b }); g.font = font(b ? 700 : 400, 14); sx += g.measureText(t).width; });
+      // টেবিল
+      const top = y + 16, footTop = H - (L ? 86 : 96), headH = L ? 40 : 44;
+      const rh = Math.max(14, Math.min(L ? 34 : 44, Math.floor((footTop - top - headH) / Math.max(chunk.length, 12))));
+      const fs = Math.max(10, Math.min(L ? (d.subjects.length > 12 ? 11.5 : 13) : 17, rh * (L ? 0.62 : 0.55)));
+      const xs = [pad]; cols.forEach((c) => xs.push(xs[xs.length - 1] + c));
+      const bottom = top + headH + rh * chunk.length;
+      g.lineWidth = 1;
+      // শিরোনামের ঘর (দুই লাইনে ভাঙা যায়)
+      heads.forEach((h, i) => {
+        const w = cols[i] - 6, cx = xs[i] + cols[i] / 2; g.font = font(700, L ? 13 : 16, h === 'GPA');
+        let lines = [h];
+        if (g.measureText(h).width > w && h.includes(' ')) { const ws = h.split(' '); let a = ws[0], k = 1; while (k < ws.length && g.measureText(a + ' ' + ws[k]).width <= w * 0.75) { a += ' ' + ws[k]; k++; } lines = [a, ws.slice(k).join(' ')]; }
+        lines.forEach((ln, j) => txt(ln, cx, top + headH / 2 + (j - (lines.length - 1) / 2) * 15, { px: L ? 13 : 16, bold: true, align: 'center', max: w, en: h === 'GPA' }));
+      });
+      chunk.forEach((r, k) => {
+        const cy = top + headH + rh * k + rh / 2;
+        cell(r).forEach((v, i) => {
+          if (i === 1) txt(v, xs[i] + 6, cy, { px: fs, max: cols[i] - 10 });
+          else txt(String(v), xs[i] + cols[i] / 2, cy, { px: fs, align: 'center', max: cols[i] - 6, bold: !L && i >= 2, en: i === gpaCol && !/[\u0980-\u09FF]/.test(String(v)) });
+        });
+      });
+      // দাগ
+      g.beginPath();
+      xs.forEach((x) => { g.moveTo(x, top); g.lineTo(x, bottom); });
+      [top, top + headH].concat(chunk.map((_, k) => top + headH + rh * (k + 1))).forEach((yy) => { g.moveTo(pad, yy); g.lineTo(pad + tw, yy); });
+      g.stroke();
+      // নিচে: তারিখ (বাঁয়ে) আর স্বাক্ষর → প্রধান শিক্ষক → মাদ্রাসার নাম (ডানে), দুটোই একটু ভেতরের দিকে
+      const fy = H - (L ? 26 : 30);
+      const dateLabel = 'ফলাফল প্রকাশের তারিখ: '; g.font = font(400, 15);
+      const lx = pad + (L ? 70 : 30); txt(dateLabel, lx, fy, { px: 15 }); txt(todayBn(), lx + g.measureText(dateLabel).width, fy, { px: 15, bold: true });
+      const bw = L ? 300 : 280, bx = W - pad - (L ? 70 : 30) - bw / 2;
+      if (signImg) { const ih = 34, iw = Math.min(bw * 0.7, ih * signImg.width / signImg.height); g.drawImage(signImg, bx - iw / 2, fy - 72, iw, ih); }
+      g.beginPath(); g.moveTo(bx - bw / 2, fy - 34); g.lineTo(bx + bw / 2, fy - 34); g.stroke();
+      txt('প্রধান শিক্ষক', bx, fy - 22, { px: 15, bold: true, align: 'center' });
+      txt(settings.name, bx, fy, { px: 13, align: 'center', max: bw });
+      return cv;
+    });
+  }
+  async function sheetPdf(kind, d, year, exam, fname) {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    await ensureSiteFont();
+    const signImg = await loadImgEl(images.sign);
+    const L = kind === 'teacher';
+    const cvs = drawSheetPages(kind, d, year, exam, signImg);
+    const out = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: L ? 'landscape' : 'portrait' });
+    cvs.forEach((cv, i) => { if (i) out.addPage(); out.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, L ? 297 : 210, L ? 210 : 297, undefined, 'FAST'); });
+    download(fname + '.pdf', out.output('blob'));
+  }
   async function makeSheets(kind, format, classId, year, exam) {
     const d = await sheetData(classId, year, exam);
     if (!d) return toast(`${className(classId)} এ ${year} সালের কোনো শিক্ষার্থী নেই।`, true);
@@ -600,14 +694,8 @@
         : [['পুরাতন রোল', 'শিক্ষার্থীর নাম', 'GPA', 'নতুন রোল'], ...d.rows.map((r) => [bnNum(r.student.roll), r.student.name, gpaText(r), newRollText(r)])];
       return excel(fname, [{ name: classEn(classId), rows }]);
     }
-    const pages = kind === 'teacher' ? teacherPages(d, year, exam) : noticePages(d, year, exam);
     toast('PDF তৈরি হচ্ছে…');
-    try {
-      let html = pages.join('');
-      try { html = html.split(SHEET_CSS).join(SHEET_CSS + await siteFontStyle()); } catch (e) { /* ফন্ট না পেলে সাধারণ বাংলা ফন্টে */ }
-      await window.AdmissionForm.pdf(html, fname + '.pdf', { landscape: kind === 'teacher', fast: true, waitFonts: true });
-      toast('PDF ডাউনলোড হয়েছে');
-    } catch (e) { fail(e); }
+    try { await sheetPdf(kind, d, year, exam, fname); toast('PDF ডাউনলোড হয়েছে'); } catch (e) { fail(e); }
   }
   VIEWS.marks = async (v) => {
     const cl = myClasses();
