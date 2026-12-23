@@ -537,16 +537,18 @@
     .sh-head{text-align:center;margin-bottom:6px}.sh-head h1{margin:0;font-size:24px;font-weight:700;color:#000}.sh-head h2{margin:2px 0 0;font-size:17px;font-weight:700}.sh-head p{margin:2px 0 0;font-size:14px}
     .sh-t{width:100%;border-collapse:collapse;table-layout:fixed}.sh-t th,.sh-t td{border:1px solid #000;text-align:center;vertical-align:middle;padding:0 3px;overflow:hidden;white-space:nowrap;text-overflow:clip;line-height:1.15}
     .sh-t th{font-weight:700;white-space:normal;line-height:1.1}.sh-t td.nm{text-align:left;padding-left:6px}.sh-t .en{font-family:Arial,Helvetica,sans-serif}
-    .sh-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;font-size:14px;padding-top:6px}
-    .sh-sign{text-align:center;min-width:230px}.sh-sign .ln{border-top:1px solid #000;padding-top:2px;font-weight:700}.sh-sign p{margin:0;font-size:13px}
+    .sh-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;font-size:14px;padding-top:6px;line-height:1.35}.sh-date{white-space:nowrap;padding-bottom:2px}
+    .sh-sign{text-align:center;min-width:250px}.sh-sign .ln{border-top:1px solid #000;padding-top:2px;font-weight:700}.sh-sign p{margin:0;font-size:13px;white-space:nowrap}
   </style>`;
   function sheetHead(d, year, exam, title) {
     return `<div class="sh-head"><h1>${esc(settings.name)}</h1><h2>${esc(title)}</h2><p>শ্রেণি: <b>${esc(className(d.classId))}</b> &nbsp;·&nbsp; পরীক্ষা: <b>${esc(C.examName(exam))}</b> &nbsp;·&nbsp; সাল: <b>${bnNum(year)}</b></p></div>`;
   }
-  function sheetFoot(p, n) {
-    return `<div class="sh-foot"><div><p style="margin:0">ফলাফল প্রকাশের তারিখ: <b>${todayBn()}</b></p><p style="margin:2px 0 0">পাতা ${bnNum(p + 1)} / ${bnNum(n)}</p></div>
-      <div class="sh-sign">${images.sign ? `<img src="${esc(images.sign)}" alt="" style="height:30px;display:block;margin:0 auto 1px">` : '<div style="height:30px"></div>'}<div class="ln">প্রধান শিক্ষক</div><p>${esc(settings.name)}</p><p>তারিখ: ${todayBn()}</p></div></div>`;
+  // নিচে: বাঁয়ে ফলাফল প্রকাশের তারিখ (যেদিন নামানো হয়), ডানে স্বাক্ষর → প্রধান শিক্ষক → মাদ্রাসার নাম
+  function sheetFoot() {
+    return `<div class="sh-foot"><div class="sh-date">ফলাফল প্রকাশের তারিখ: <b>${todayBn()}</b></div>
+      <div class="sh-sign">${images.sign ? `<img src="${esc(images.sign)}" alt="" style="height:32px;display:block;margin:0 auto 1px">` : '<div style="height:32px"></div>'}<div class="ln">প্রধান শিক্ষক</div><p>${esc(settings.name)}</p></div></div>`;
   }
+
   // যত জন, তত পাতা: প্রতি পাতায় সর্বোচ্চ `max` জন, পাতাগুলোয় সমান ভাগ (৯০ জন → ৩ পাতা)
   const splitRows = (rows, max) => { const n = Math.max(1, Math.ceil(rows.length / max)), per = Math.ceil(rows.length / n) || 1; return Array.from({ length: n }, (_, i) => rows.slice(i * per, (i + 1) * per)); };
   // শিক্ষকদের মার্কশিট: পুরাতন রোল | নাম | প্রতিটি বিষয় | মোট নাম্বার | GPA | নতুন রোল  (প্রতি পাতায় ৩০ জন পর্যন্ত)
@@ -560,7 +562,7 @@
         <table class="sh-t" style="font-size:${fs}px"><colgroup><col style="width:58px"><col style="width:190px">${d.subjects.map(() => `<col style="width:${subW}px">`).join('')}<col style="width:66px"><col style="width:50px"><col style="width:66px"></colgroup>
         <thead><tr style="height:40px"><th>পুরাতন রোল</th><th>শিক্ষার্থীর নাম</th>${d.subjects.map((s) => `<th>${esc(s.name)}</th>`).join('')}<th>মোট নাম্বার</th><th class="en">GPA</th><th>নতুন রোল</th></tr></thead>
         <tbody>${chunk.map((r) => `<tr style="height:${rh}px"><td>${bnNum(r.student.roll)}</td><td class="nm">${esc(r.student.name)}</td>${r.rows.map((x) => `<td>${x.mark == null ? '' : bnNum(x.mark)}</td>`).join('')}<td>${r.total ? bnNum(r.total) : ''}</td><td class="en">${gpaText(r)}</td><td>${newRollText(r)}</td></tr>`).join('')}</tbody></table>
-        ${sheetFoot(p, n)}</div>`;
+        ${sheetFoot()}</div>`;
     });
   }
   // নোটিশ বোর্ডের ফলাফল: পুরাতন রোল | নাম | GPA | নতুন রোল  (প্রতি পাতায় ৩৫ জন পর্যন্ত)
@@ -573,7 +575,7 @@
         <table class="sh-t" style="font-size:${fs}px"><colgroup><col style="width:100px"><col><col style="width:110px"><col style="width:120px"></colgroup>
         <thead><tr style="height:44px"><th>পুরাতন রোল</th><th>শিক্ষার্থীর নাম</th><th class="en">GPA</th><th>নতুন রোল</th></tr></thead>
         <tbody>${chunk.map((r) => `<tr style="height:${rh}px"><td>${bnNum(r.student.roll)}</td><td class="nm">${esc(r.student.name)}</td><td class="en"><b>${gpaText(r)}</b></td><td><b>${newRollText(r)}</b></td></tr>`).join('')}</tbody></table>
-        ${sheetFoot(p, n)}</div>`;
+        ${sheetFoot()}</div>`;
     });
   }
   // ওয়েবসাইটের বাংলা ফন্ট (Noto Serif Bengali, বিনামূল্যের) PDF-এর ভেতরে বসানো, তাই সব কম্পিউটার ও মোবাইলে একই রকম
@@ -584,7 +586,7 @@
     const [a, b] = await Promise.all([get(400), get(700)]);
     // পাতার ক্যানভাসেও ফন্টটি যোগ (সাধারণ পদ্ধতিতে আঁকার জন্য)
     try { for (const [w, u] of [['400', a], ['700', b]]) { const ff = new FontFace('KJSite', `url(${u})`, { weight: w }); await ff.load(); document.fonts.add(ff); } } catch (e) { /* না হলেও চলবে */ }
-    siteFontCss = `<style>@font-face{font-family:'KJSite';font-weight:400;src:url(${a}) format('woff2')}@font-face{font-family:'KJSite';font-weight:700;src:url(${b}) format('woff2')}.sh-page{font-family:'KJSite','Noto Serif Bengali',serif !important}.sh-page .en{font-family:Arial,Helvetica,sans-serif !important}</style>`;
+    siteFontCss = `<style>@font-face{font-family:'KJSite';font-weight:400;src:url(${a}) format('woff2')}@font-face{font-family:'KJSite';font-weight:700;src:url(${b}) format('woff2')}.sh-page{font-family:'SutonnyOMJ','Sutonny OMJ','KJSite','Noto Serif Bengali',serif !important}.sh-page .en{font-family:Arial,Helvetica,sans-serif !important}</style>`;
     return siteFontCss;
   }
   async function makeSheets(kind, format, classId, year, exam) {
