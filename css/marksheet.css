@@ -157,3 +157,24 @@
 .ms-a4 .ms-grade b { line-height: 1.15; }
 .ms-a4 .ms-msg h3 { line-height: 1.3; }
 .ms-a4 .ms-meta-row, .ms-a4 .ms-grid, .ms-a4 .ms-addr, .ms-a4 .ms-est { line-height: 1.35; }
+
+/* অভিভাবকদের স্ক্রিনে: PDF-এর মতো পুরো A4 মার্কশিট একসাথে (ছোট করে) */
+.ms-fit { width: 100%; max-width: 794px; margin: 0 auto; overflow: hidden; position: relative; box-shadow: 0 10px 30px rgba(7, 61, 36, .15); background: #fff; }
+.ms-fit-inner { width: 210mm; transform-origin: 0 0; }
+.ms-a4 .ms-head { grid-template-columns: auto minmax(0, 1fr); gap: 5mm; }
+.ms-a4 .ms-logo { padding-right: 4mm; }
+.ms-a4 .ms-meta-row > span { padding: 0 3.5mm; }
+.ms-a4 .ms-info { grid-template-columns: minmax(0, 1fr) 36%; }
+.ms-a4 .ms-grid { padding-left: 12mm; }
+.ms-a4 .ms-tiles { grid-template-columns: 1.15fr 1fr 1fr 1fr 1fr; }
+.ms-a4 .ms-tiles .ms-tile:last-child { grid-column: auto; }
+.ms-a4 .ms-table { min-width: 0; }
+.ms-a4 .ms-msg-ico { position: absolute; }
+.ms-a4 .ms-foot { grid-template-columns: 1fr 1fr; gap: 0; }
+.ms-a4 .ms-foot::before { display: block; }
+.ms-a4 .ms-sign { justify-self: end; }
+@media print {
+  .ms-fit { max-width: none; height: auto !important; overflow: visible; box-shadow: none; }
+  .ms-fit-inner { transform: none !important; width: auto; }
+  .ms-fit .ms-a4 { width: auto; height: auto; padding: 0; }
+}

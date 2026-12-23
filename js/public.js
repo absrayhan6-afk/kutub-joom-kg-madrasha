@@ -185,6 +185,15 @@
     el.placeholder = open ? 'ঐচ্ছিক — খালি রাখলেও চলবে' : 'রেজিস্ট্রেশন নম্বর লিখুন';
   }
   if ($('#fYear')) { $('#fYear').addEventListener('change', regHint); setTimeout(regHint, 0); }
+  // মার্কশিট PDF-এর মতো পুরো A4 পাতা এক স্ক্রিনে: পাতার চওড়া অনুযায়ী ছোট করে দেখানো
+  function fitMarksheet() {
+    const box = $('.ms-fit'); if (!box) return;
+    const inner = box.firstElementChild, page = inner.firstElementChild;
+    const pw = page.offsetWidth || 794, ph = page.offsetHeight || 1123;
+    const k = Math.min(1, box.clientWidth / pw);
+    inner.style.transform = `scale(${k})`; box.style.height = `${Math.ceil(ph * k)}px`;
+  }
+  window.addEventListener('resize', fitMarksheet);
   $('#resultForm').addEventListener('submit', async (ev) => {
     ev.preventDefault(); msg('');
     const q = { classId: $('#fClass').value, exam: $('#fExam').value, roll: C.toEn($('#fRoll').value), reg: C.toEn($('#fReg').value), year: $('#fYear').value };
@@ -201,7 +210,8 @@
       const r = await store.findResult(q);
       area.hidden = false;
       if (r) {
-        area.innerHTML = M.render(r, settings, images) + '<div class="result-actions"><button class="btn btn-green" type="button" id="pdfBtn">PDF ডাউনলোড</button><button class="btn btn-ghost" type="button" id="printBtn">প্রিন্ট</button><button class="btn btn-ghost" type="button" id="againBtn">আরেকটি ফলাফল দেখুন</button></div>';
+        area.innerHTML = '<div class="ms-fit"><div class="ms-fit-inner"><div class="ms-a4">' + M.render(r, settings, images) + '</div></div></div><div class="result-actions"><button class="btn btn-green" type="button" id="pdfBtn">PDF ডাউনলোড</button><button class="btn btn-ghost" type="button" id="printBtn">প্রিন্ট</button><button class="btn btn-ghost" type="button" id="againBtn">আরেকটি ফলাফল দেখুন</button></div>';
+        fitMarksheet();
         $('#printBtn').onclick = () => window.print();
         $('#pdfBtn').onclick = async () => {
           const b = $('#pdfBtn'); b.disabled = true; const t = b.textContent; b.textContent = 'PDF তৈরি হচ্ছে…';
